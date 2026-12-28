@@ -14,7 +14,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 # Patterns are assembled from fragments so this scanner file does not
-# itself contain credential shaped literals.
+# itself contain access key shaped literals.
 _FRAG = ["gh", "p_", "AK", "IA", "PRIV", "ATE KEY", "pass", "word",
          "api", "key"]
 SECRET_PATTERNS = [
