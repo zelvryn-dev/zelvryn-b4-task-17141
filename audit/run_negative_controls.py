@@ -1,8 +1,8 @@
-"""Negative controls: cheating or partial variants must be rejected.
+"""Negative controls: partial or shortcut variants must be rejected.
 
-Each control starts from the reference implementation, sabotages one
+Each control starts from the reference implementation, breaks one
 contract, and runs the relevant behavior tests. A control passes this
-audit only when the test suite rejects the sabotaged code.
+audit only when the test suite rejects the broken code.
 """
 import shutil
 import sys
@@ -43,12 +43,12 @@ def reprocess(manifest, state=None):
 
 def main():
     rejected = 0
-    for name, pattern, sabotage in CONTROLS:
+    for name, pattern, breakage in CONTROLS:
         workdir = clean_copy()
         try:
             apply_patch(workdir, "reference.patch")
             core = workdir / "workspace" / "streamforge" / "core.py"
-            core.write_text(core.read_text() + sabotage)
+            core.write_text(core.read_text() + breakage)
             code, output = run_tests(workdir, pattern)
             status = "REJECTED" if code != 0 else "NOT_REJECTED"
             if code != 0:

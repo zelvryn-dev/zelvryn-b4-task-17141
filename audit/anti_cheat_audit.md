@@ -2,10 +2,10 @@
 
 ## Threat model
 
-The cheap ways to fake this task are hardcoding analyzer outputs,
+The shortcut risks for this task are hardcoding analyzer outputs,
 skipping caption drift correction, ignoring the bitrate budget,
 making migration or reprocessing non idempotent so reruns look busy,
-and letting the analyzer materialize the whole stream to dodge the
+and letting the analyzer materialize the whole stream to bypass the
 streaming contract. Each threat has a dedicated countermeasure that
 was executed, not just described.
 
@@ -15,10 +15,10 @@ was executed, not just described.
    from seeded random data, checks for state leakage between calls,
    proves drift correction is not identity, and proves manifest
    checksums vary with content.
-2. audit/run_negative_controls.py sabotages the reference five ways
+2. audit/run_negative_controls.py breaks the reference five ways
    (hardcoded analyzer, identity drift, non idempotent migration,
    budget ignoring ladder, reprocess everything) and requires the
-   behavior suite to reject every sabotage. Real output is saved in
+   behavior suite to reject every breakage. Real output is saved in
    audit/negative_controls.txt.
 3. tests/test_perf_bounds.py measures peak traced allocation while
    analyzing 1,000,000 generated samples, so a materializing

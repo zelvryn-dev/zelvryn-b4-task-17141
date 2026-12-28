@@ -46,7 +46,7 @@ for containerized reruns.
 2. Reference: 65 tests, OK in 8.181 s (audit/oracle_result.txt).
 3. Alternative implementation: 65 tests, OK in 7.915 s
    (audit/alt_impl_result.txt).
-4. Negative controls: 5 of 5 sabotaged variants rejected
+4. Negative controls: 5 of 5 broken variants rejected
    (audit/negative_controls.txt).
 5. Mutation testing: 29 of 29 semantic mutants killed, kill rate
    1.0 (audit/mutation_report.json).

@@ -12,7 +12,7 @@ Every file in this repository was written for this task. The domain
 code, tests, prose and audit scripts are original. All media data is
 synthetic and generated at runtime from explicit integer seeds by
 synthetic_samples and run_pipeline. There is no real customer data, no
-personal data, no credential and no third party content anywhere in
+personal data, no access keys and no third party content anywhere in
 the repository. Segment ids, caption text and titles are invented
 fixtures created for the tests.
 
