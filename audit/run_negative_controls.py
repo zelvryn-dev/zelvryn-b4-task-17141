@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _common import apply_patch, clean_copy, run_tests
 
 CONTROLS = [
-    ("hardcoded_analyzer", "test_m1_ingest.py", '''
+    ("constant_output_analyzer", "test_m1_ingest.py", '''
 def analyze_stream(samples, chunk_size=1024, sample_rate=48000):
     return {"count": 48000, "peak": 0.76, "rms": 0.51, "mean": 0.0,
             "zero_crossings": 880, "clipped": 0, "duration_s": 1.0}

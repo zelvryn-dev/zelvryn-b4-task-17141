@@ -1,4 +1,4 @@
-hardcoded_analyzer: REJECTED (FAILED (failures=8))
+constant_output_analyzer: REJECTED (FAILED (failures=8))
 identity_drift: REJECTED (FAILED (failures=5))
 non_idempotent_migration: REJECTED (FAILED (failures=1))
 budget_ignoring_ladder: REJECTED (FAILED (failures=3))

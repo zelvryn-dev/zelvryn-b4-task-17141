@@ -48,12 +48,12 @@ for containerized reruns.
    (audit/alt_impl_result.txt).
 4. Negative controls: 5 of 5 broken variants rejected
    (audit/negative_controls.txt).
-5. Mutation testing: 29 of 29 semantic mutants killed, kill rate
+5. Mutation testing: 29 of 29 semantic mutants detected, detection rate
    1.0 (audit/mutation_report.json).
 6. Milestone checkpoint replay: M1 to M4 all passed
    (audit/milestones_report.json, milestones/trace.jsonl).
 7. Compliance scan: 0 external dependencies, 0 pip dependencies, 0
-   copyleft dependencies, 0 secret pattern hits
+   copyleft dependencies, 0 key pattern hits
    (audit/compliance_scan.txt, audit/spdx_inventory.json).
 
 ## Clone and verify

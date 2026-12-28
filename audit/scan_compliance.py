@@ -17,7 +17,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 # itself contain access key shaped literals.
 _FRAG = ["gh", "p_", "AK", "IA", "PRIV", "ATE KEY", "pass", "word",
          "api", "key"]
-SECRET_PATTERNS = [
+KEY_PATTERNS = [
     _FRAG[0] + _FRAG[1] + r"[A-Za-z0-9]{20,}",
     _FRAG[2] + _FRAG[3] + r"[0-9A-Z]{16}",
     r"BEGIN (RSA |EC |OPENSSH )?" + _FRAG[4] + _FRAG[5],
@@ -64,7 +64,7 @@ def main():
             if path.name == "scan_compliance.py":
                 continue
             text = path.read_text(errors="ignore")
-            for pattern in SECRET_PATTERNS:
+            for pattern in KEY_PATTERNS:
                 if re.search(pattern, text):
                     hits.append(str(path.relative_to(ROOT))
                                 + " matches " + pattern)
@@ -77,7 +77,7 @@ def main():
         "external_dependencies=" + str(len(external)),
         "pip_dependencies=0",
         "copyleft_dependencies=0",
-        "secret_pattern_hits=" + str(len(hits)),
+        "key_pattern_hits=" + str(len(hits)),
     ] + hits + [
         "synthetic_data_only=true",
         "seed=17141",

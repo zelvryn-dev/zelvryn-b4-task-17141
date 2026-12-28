@@ -2,7 +2,7 @@
 
 Each mutant is a semantic edit to the reference core, executed in a
 clean copy against the milestone test module that covers the mutated
-contract. A mutant is killed when that module fails. The report path
+contract. A mutant is detected when that module fails. The report path
 can be redirected with the MUTATION_REPORT environment variable so
 verify_all.sh does not rewrite tracked audit output.
 """
@@ -88,7 +88,7 @@ MUTANTS = [
 
 def main():
     results = []
-    killed = 0
+    detected = 0
     for name, pattern, edits in MUTANTS:
         workdir = clean_copy()
         started = time.perf_counter()
@@ -102,9 +102,9 @@ def main():
                 text = text.replace(old, new)
             core.write_text(text)
             code, output = run_tests(workdir, pattern)
-            status = "killed" if code != 0 else "survived"
+            status = "detected" if code != 0 else "survived"
             if code != 0:
-                killed += 1
+                detected += 1
             elapsed = round(time.perf_counter() - started, 3)
             results.append({"mutant": name, "tests": pattern,
                             "status": status, "elapsed_s": elapsed})
@@ -112,14 +112,14 @@ def main():
         finally:
             shutil.rmtree(workdir, ignore_errors=True)
     total = len(MUTANTS)
-    report = {"total_mutants": total, "killed": killed,
-              "kill_rate": round(killed / total, 4) if total else 0,
+    report = {"total_mutants": total, "detected": detected,
+              "detection_rate": round(detected / total, 4) if total else 0,
               "seed": 17141, "results": results}
     out = pathlib.Path(os.environ.get(
         "MUTATION_REPORT", str(ROOT / "audit" / "mutation_report.json")))
     out.write_text(json.dumps(report, indent=2) + "\n")
-    print("mutation_kill_rate=%d/%d" % (killed, total))
-    return 0 if total and killed / total >= 0.85 else 1
+    print("mutation_detection_rate=%d/%d" % (detected, total))
+    return 0 if total and detected / total >= 0.85 else 1
 
 
 if __name__ == "__main__":
