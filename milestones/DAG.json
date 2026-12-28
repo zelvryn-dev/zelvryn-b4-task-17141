@@ -1,0 +1,10 @@
+{
+  "milestones": [
+    {"id": "M1", "title": "Segment ingest and bounded-memory loudness analysis", "depends_on": [], "checkpoint": "checkpoints/m1", "tests": "tests/test_m1_ingest.py", "latency_budget": "300000 samples under 10 s", "memory_cap": "peak traced allocation under 4 MiB at 1000000 samples"},
+    {"id": "M2", "title": "Caption drift correction and keyframe index", "depends_on": ["M1"], "checkpoint": "checkpoints/m2", "tests": "tests/test_m2_timing.py", "latency_budget": "linear in captions and frames", "memory_cap": "O(captions plus frames)"},
+    {"id": "M3", "title": "Adaptive bitrate ladder and contact sheet planning", "depends_on": ["M1", "M2"], "checkpoint": "checkpoints/m3", "tests": "tests/test_m3_ladder.py", "latency_budget": "2000 ladder plans under 5 s", "memory_cap": "O(rungs plus thumbnails)"},
+    {"id": "M4", "title": "Schema migration, checkpoint resume and regression guard", "depends_on": ["M1", "M2", "M3"], "checkpoint": "checkpoints/m4", "tests": "tests/test_m4_maintenance.py", "latency_budget": "linear in manifest segments", "memory_cap": "O(segments)"}
+  ],
+  "edges": [["M1", "M2"], ["M1", "M3"], ["M2", "M3"], ["M1", "M4"], ["M2", "M4"], ["M3", "M4"]],
+  "acyclic": true
+}

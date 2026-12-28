@@ -1,0 +1,38 @@
+{
+  "components": [
+    {
+      "name": "streamforge workspace, tests and audit code",
+      "spdx": "MIT",
+      "source": "original, this repository"
+    },
+    {
+      "name": "python standard library",
+      "spdx": "PSF-2.0",
+      "source": "python 3.12"
+    }
+  ],
+  "imports_found": [
+    "_common",
+    "ast",
+    "copy",
+    "datetime",
+    "hashlib",
+    "json",
+    "math",
+    "os",
+    "pathlib",
+    "random",
+    "re",
+    "shutil",
+    "streamforge",
+    "subprocess",
+    "sys",
+    "tempfile",
+    "time",
+    "tracemalloc",
+    "unittest"
+  ],
+  "external_dependencies": [],
+  "pip_dependencies": [],
+  "copyleft_dependencies": []
+}

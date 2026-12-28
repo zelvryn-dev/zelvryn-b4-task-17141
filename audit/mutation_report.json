@@ -1,0 +1,182 @@
+{
+  "total_mutants": 29,
+  "killed": 29,
+  "kill_rate": 1.0,
+  "seed": 17141,
+  "results": [
+    {
+      "mutant": "peak_ignores_negative",
+      "tests": "test_m1_ingest.py",
+      "status": "killed",
+      "elapsed_s": 0.112
+    },
+    {
+      "mutant": "rms_without_sqrt",
+      "tests": "test_m1_ingest.py",
+      "status": "killed",
+      "elapsed_s": 0.109
+    },
+    {
+      "mutant": "clip_threshold_wrong",
+      "tests": "test_m1_ingest.py",
+      "status": "killed",
+      "elapsed_s": 0.11
+    },
+    {
+      "mutant": "crossing_sign_flipped",
+      "tests": "test_m1_ingest.py",
+      "status": "killed",
+      "elapsed_s": 0.112
+    },
+    {
+      "mutant": "mean_off_by_one",
+      "tests": "test_m1_ingest.py",
+      "status": "killed",
+      "elapsed_s": 0.114
+    },
+    {
+      "mutant": "duration_halved",
+      "tests": "test_m1_ingest.py",
+      "status": "killed",
+      "elapsed_s": 0.111
+    },
+    {
+      "mutant": "dedupe_removed",
+      "tests": "test_m1_ingest.py",
+      "status": "killed",
+      "elapsed_s": 0.107
+    },
+    {
+      "mutant": "gap_comparison_flipped",
+      "tests": "test_m1_ingest.py",
+      "status": "killed",
+      "elapsed_s": 0.114
+    },
+    {
+      "mutant": "segment_sort_reversed",
+      "tests": "test_m1_ingest.py",
+      "status": "killed",
+      "elapsed_s": 0.11
+    },
+    {
+      "mutant": "range_validation_weakened",
+      "tests": "test_m1_ingest.py",
+      "status": "killed",
+      "elapsed_s": 0.11
+    },
+    {
+      "mutant": "seed_ignored",
+      "tests": "test_m1_ingest.py",
+      "status": "killed",
+      "elapsed_s": 0.109
+    },
+    {
+      "mutant": "drift_slope_sign",
+      "tests": "test_m2_timing.py",
+      "status": "killed",
+      "elapsed_s": 0.128
+    },
+    {
+      "mutant": "drift_intercept_sign",
+      "tests": "test_m2_timing.py",
+      "status": "killed",
+      "elapsed_s": 0.099
+    },
+    {
+      "mutant": "single_anchor_shift_sign",
+      "tests": "test_m2_timing.py",
+      "status": "killed",
+      "elapsed_s": 0.095
+    },
+    {
+      "mutant": "min_caption_duration",
+      "tests": "test_m2_timing.py",
+      "status": "killed",
+      "elapsed_s": 0.108
+    },
+    {
+      "mutant": "monotonic_guard_removed",
+      "tests": "test_m2_timing.py",
+      "status": "killed",
+      "elapsed_s": 0.096
+    },
+    {
+      "mutant": "scene_cut_ignored",
+      "tests": "test_m2_timing.py",
+      "status": "killed",
+      "elapsed_s": 0.097
+    },
+    {
+      "mutant": "keyframe_interval_doubled",
+      "tests": "test_m2_timing.py",
+      "status": "killed",
+      "elapsed_s": 0.096
+    },
+    {
+      "mutant": "drift_output_offset",
+      "tests": "test_m2_timing.py",
+      "status": "killed",
+      "elapsed_s": 0.1
+    },
+    {
+      "mutant": "budget_cap_removed",
+      "tests": "test_m3_ladder.py",
+      "status": "killed",
+      "elapsed_s": 0.095
+    },
+    {
+      "mutant": "ladder_heights_inverted",
+      "tests": "test_m3_ladder.py",
+      "status": "killed",
+      "elapsed_s": 0.103
+    },
+    {
+      "mutant": "odd_rung_widths",
+      "tests": "test_m3_ladder.py",
+      "status": "killed",
+      "elapsed_s": 0.096
+    },
+    {
+      "mutant": "contact_window_start_zero",
+      "tests": "test_m3_ladder.py",
+      "status": "killed",
+      "elapsed_s": 0.119
+    },
+    {
+      "mutant": "contact_window_end_full",
+      "tests": "test_m3_ladder.py",
+      "status": "killed",
+      "elapsed_s": 0.101
+    },
+    {
+      "mutant": "contact_grid_single_row",
+      "tests": "test_m3_ladder.py",
+      "status": "killed",
+      "elapsed_s": 0.093
+    },
+    {
+      "mutant": "migration_seconds_scale",
+      "tests": "test_m4_maintenance.py",
+      "status": "killed",
+      "elapsed_s": 0.307
+    },
+    {
+      "mutant": "checksum_ignores_title",
+      "tests": "test_m4_maintenance.py",
+      "status": "killed",
+      "elapsed_s": 0.325
+    },
+    {
+      "mutant": "reprocess_skip_removed",
+      "tests": "test_m4_maintenance.py",
+      "status": "killed",
+      "elapsed_s": 0.311
+    },
+    {
+      "mutant": "guard_tolerance_inflated",
+      "tests": "test_m4_maintenance.py",
+      "status": "killed",
+      "elapsed_s": 0.308
+    }
+  ]
+}

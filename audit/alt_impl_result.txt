@@ -1,0 +1,10 @@
+variant=alt_impl
+command=python3 -m unittest discover -s tests
+seed=17141
+exit_code=0
+elapsed_s=8.036
+.................................................................
+----------------------------------------------------------------------
+Ran 65 tests in 7.915s
+
+OK

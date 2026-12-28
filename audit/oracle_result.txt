@@ -1,0 +1,10 @@
+variant=oracle
+command=python3 -m unittest discover -s tests
+seed=17141
+exit_code=0
+elapsed_s=8.294
+.................................................................
+----------------------------------------------------------------------
+Ran 65 tests in 8.181s
+
+OK

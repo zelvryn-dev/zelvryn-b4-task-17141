@@ -1,0 +1,13 @@
+services:
+  solve:
+    build: .
+    working_dir: /workspace
+    volumes:
+      - ./workspace:/workspace
+    command: ["python3", "-m", "streamforge", "17141"]
+  verify:
+    image: python:3.12.7-slim-bookworm
+    working_dir: /repo
+    volumes:
+      - .:/repo
+    command: ["sh", "audit/verify_all.sh"]

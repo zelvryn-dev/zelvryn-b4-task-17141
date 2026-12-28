@@ -1,0 +1,13 @@
+{
+  "milestone": "M1",
+  "title": "Segment ingest and loudness analysis",
+  "invariants": [
+    "analyze_stream is single pass with O(chunk_size) memory",
+    "peak uses absolute value and clipping counts both polarities",
+    "zero crossings are counted across chunk boundaries",
+    "normalize_segments dedupes by id and reports per kind gaps"
+  ],
+  "tests": "tests/test_m1_ingest.py",
+  "seed": 17141,
+  "replay": "apply solution/reference.patch in a clean copy, then run the milestone test module"
+}

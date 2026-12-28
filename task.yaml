@@ -1,0 +1,22 @@
+id: zelvryn-b4-task-17141
+name: streamforge-media-maintenance
+category: B4
+domain: audio-video-processing
+difficulty: expert
+description: Multi-round requirement evolution and sustained maintenance of a bounded-memory media pipeline.
+instruction: instruction.md
+environment:
+  dockerfile: Dockerfile
+  compose: docker-compose.yml
+  workspace: workspace
+  python: "3.12"
+  dependencies: []
+timeouts:
+  solve_seconds: 14400
+  verify_seconds: 1800
+milestones:
+  - M1
+  - M2
+  - M3
+  - M4
+license: MIT

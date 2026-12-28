@@ -1,0 +1,7 @@
+external_dependencies=0
+pip_dependencies=0
+copyleft_dependencies=0
+secret_pattern_hits=0
+synthetic_data_only=true
+seed=17141
+compliance_scan_passed=true

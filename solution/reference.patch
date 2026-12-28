@@ -1,0 +1,417 @@
+--- a/workspace/streamforge/core.py
++++ b/workspace/streamforge/core.py
+@@ -1,107 +1,360 @@
+-"""StreamForge baseline. Known incomplete: see instruction.md milestones."""
++"""StreamForge media pipeline core.
++
++Performance profile: every stage is single pass over its input.
++analyze_stream keeps O(chunk_size) memory regardless of stream length,
++so a two hour capture and a two second clip share the same memory cap.
++All synthetic data derives from explicit integer seeds, which makes
++every benchmark and regression run bit reproducible.
++"""
+ import hashlib
+ import json
+ import math
+ import random
+ 
++CLIP_THRESHOLD = 0.999
++STANDARD_HEIGHTS = (2160, 1440, 1080, 720, 480, 360, 240)
++
+ 
+ def analyze_stream(samples, chunk_size=1024, sample_rate=48000):
+-    data = list(samples)
+-    if not data:
+-        return {"count": 0, "peak": 0.0, "rms": 0.0, "mean": 0.0,
+-                "zero_crossings": 0, "clipped": 0, "duration_s": 0.0}
++    if chunk_size <= 0:
++        raise ValueError("chunk_size must be positive")
++    if sample_rate <= 0:
++        raise ValueError("sample_rate must be positive")
++    count = 0
++    peak = 0.0
++    total = 0.0
++    squares = 0.0
++    clipped = 0
+     crossings = 0
+-    for start in range(0, len(data), chunk_size):
+-        block = data[start:start + chunk_size]
+-        for a, b in zip(block, block[1:]):
+-            if a * b < 0:
++    prev = None
++    chunk = []
++    iterator = iter(samples)
++
++    def consume(block):
++        nonlocal count, peak, total, squares, clipped, crossings, prev
++        for value in block:
++            x = float(value)
++            count += 1
++            total += x
++            squares += x * x
++            mag = -x if x < 0 else x
++            if mag > peak:
++                peak = mag
++            if mag >= CLIP_THRESHOLD:
++                clipped += 1
++            if prev is not None and prev * x < 0:
+                 crossings += 1
++            prev = x
++
++    for value in iterator:
++        chunk.append(value)
++        if len(chunk) >= chunk_size:
++            consume(chunk)
++            chunk = []
++    if chunk:
++        consume(chunk)
++    if count == 0:
++        return {"count": 0, "peak": 0.0, "rms": 0.0, "mean": 0.0,
++                "zero_crossings": 0, "clipped": 0, "duration_s": 0.0}
+     return {
+-        "count": len(data),
+-        "peak": max(data),
+-        "rms": sum(abs(x) for x in data) / len(data),
+-        "mean": sum(data) / len(data),
++        "count": count,
++        "peak": peak,
++        "rms": math.sqrt(squares / count),
++        "mean": total / count,
+         "zero_crossings": crossings,
+-        "clipped": sum(1 for x in data if x > 1.0),
+-        "duration_s": len(data) / sample_rate,
++        "clipped": clipped,
++        "duration_s": count / sample_rate,
+     }
+ 
+ 
+ def normalize_segments(segments):
+-    kept = [dict(s) for s in segments]
+-    kept.sort(key=lambda s: s["start_ms"])
++    seen = set()
++    kept = []
++    for seg in segments:
++        sid = seg["id"]
++        if sid in seen:
++            continue
++        seen.add(sid)
++        start = int(seg["start_ms"])
++        end = int(seg["end_ms"])
++        kind = seg["kind"]
++        bitrate = int(seg["bitrate_kbps"])
++        if end <= start:
++            raise ValueError("segment end_ms must exceed start_ms")
++        if kind not in ("audio", "video"):
++            raise ValueError("segment kind must be audio or video")
++        if bitrate <= 0:
++            raise ValueError("segment bitrate_kbps must be positive")
++        kept.append({"id": sid, "start_ms": start, "end_ms": end,
++                     "kind": kind, "bitrate_kbps": bitrate})
++    kept.sort(key=lambda s: (s["start_ms"], s["kind"], str(s["id"])))
++    gaps = []
++    frontier = {}
++    for seg in kept:
++        kind = seg["kind"]
++        if kind in frontier and seg["start_ms"] > frontier[kind]:
++            gaps.append({"kind": kind, "start_ms": frontier[kind],
++                         "end_ms": seg["start_ms"],
++                         "duration_ms": seg["start_ms"] - frontier[kind]})
++        frontier[kind] = max(frontier.get(kind, seg["end_ms"]), seg["end_ms"])
++    gaps.sort(key=lambda g: (g["start_ms"], g["kind"]))
+     total = 0
+     if kept:
+-        total = kept[-1]["end_ms"] - kept[0]["start_ms"]
+-    return {"segments": kept, "gaps": [], "total_duration_ms": total}
++        total = max(s["end_ms"] for s in kept) - min(s["start_ms"] for s in kept)
++    return {"segments": kept, "gaps": gaps, "total_duration_ms": total}
++
++
++def _drift_params(anchors):
++    pairs = [(float(a[0]), float(a[1])) for a in anchors]
++    if not pairs:
++        return 1.0, 0.0
++    if len(pairs) == 1:
++        return 1.0, pairs[0][1] - pairs[0][0]
++    n = len(pairs)
++    sx = sum(p[0] for p in pairs)
++    sy = sum(p[1] for p in pairs)
++    sxx = sum(p[0] * p[0] for p in pairs)
++    sxy = sum(p[0] * p[1] for p in pairs)
++    denom = n * sxx - sx * sx
++    if denom == 0:
++        return 1.0, (sy - sx) / n
++    slope = (n * sxy - sx * sy) / denom
++    slope = min(2.0, max(0.5, slope))
++    intercept = (sy - slope * sx) / n
++    return slope, intercept
+ 
+ 
+ def correct_caption_drift(captions, anchors):
+-    return [dict(c) for c in captions]
++    slope, intercept = _drift_params(anchors)
++    out = []
++    prev_start = None
++    for cap in captions:
++        start = int(round(slope * float(cap["start_ms"]) + intercept))
++        end = int(round(slope * float(cap["end_ms"]) + intercept))
++        if start < 0:
++            start = 0
++        if prev_start is not None and start < prev_start:
++            start = prev_start
++        if end < start + 100:
++            end = start + 100
++        prev_start = start
++        out.append({"id": cap["id"], "start_ms": start, "end_ms": end,
++                    "text": cap.get("text", "")})
++    return out
+ 
+ 
+ def build_keyframe_index(frames, max_interval_ms=2000, scene_threshold=0.8):
+-    return [int(f["pts_ms"]) for f in frames]
++    if max_interval_ms <= 0:
++        raise ValueError("max_interval_ms must be positive")
++    ordered = sorted(frames, key=lambda f: int(f["pts_ms"]))
++    selected = []
++    last = None
++    for frame in ordered:
++        pts = int(frame["pts_ms"])
++        score = float(frame.get("scene_score", 0.0))
++        if last is None or score >= scene_threshold or pts - last >= max_interval_ms:
++            if not selected or selected[-1] != pts:
++                selected.append(pts)
++            last = pts
++    return selected
+ 
+ 
+ def plan_bitrate_ladder(width, height, source_bitrate_kbps, budget_kbps=None):
+-    return [{"width": int(width), "height": int(height),
+-             "bitrate_kbps": int(source_bitrate_kbps)}]
++    if width <= 0 or height <= 0 or source_bitrate_kbps <= 0:
++        raise ValueError("width, height and source bitrate must be positive")
++    if budget_kbps is not None and budget_kbps <= 0:
++        raise ValueError("budget_kbps must be positive")
++    heights = [h for h in STANDARD_HEIGHTS if h <= height]
++    if not heights:
++        heights = [int(height)]
++    cap = source_bitrate_kbps if budget_kbps is None else min(source_bitrate_kbps, budget_kbps)
++    ladder = []
++    prev_bitrate = None
++    for h in heights:
++        scaled_w = int(round(width * h / height))
++        scaled_w = max(2, scaled_w - (scaled_w % 2))
++        ratio = (h / height) ** 2
++        bitrate = int(round(cap * ratio))
++        bitrate = max(50, min(cap, bitrate))
++        if prev_bitrate is not None and bitrate >= prev_bitrate:
++            bitrate = max(50, int(prev_bitrate * 0.7))
++        ladder.append({"width": scaled_w, "height": int(h), "bitrate_kbps": int(bitrate)})
++        prev_bitrate = bitrate
++    return ladder
+ 
+ 
+ def plan_contact_sheet(duration_ms, count, thumb_width=320, thumb_height=180):
+-    stamps = [int(duration_ms * i / count) for i in range(count)]
++    if duration_ms <= 0 or count <= 0:
++        raise ValueError("duration_ms and count must be positive")
++    if thumb_width <= 0 or thumb_height <= 0:
++        raise ValueError("thumbnail size must be positive")
++    lo = duration_ms * 0.05
++    hi = duration_ms * 0.95
++    if count == 1:
++        stamps = [int(round(duration_ms / 2))]
++    else:
++        stamps = [int(round(lo + (hi - lo) * i / (count - 1))) for i in range(count)]
+     cols = int(math.ceil(math.sqrt(count)))
+     rows = int(math.ceil(count / cols))
+     return {"timestamps_ms": stamps, "cols": cols, "rows": rows,
+-            "thumb_width": thumb_width, "thumb_height": thumb_height,
+-            "sheet_width": cols * thumb_width,
+-            "sheet_height": rows * thumb_height}
++            "thumb_width": int(thumb_width), "thumb_height": int(thumb_height),
++            "sheet_width": cols * int(thumb_width),
++            "sheet_height": rows * int(thumb_height)}
++
++
++def _canonical(payload):
++    return json.dumps(payload, sort_keys=True, separators=(",", ":"))
++
++
++def _manifest_checksum(body):
++    return hashlib.sha256(_canonical(body).encode("utf-8")).hexdigest()
+ 
+ 
+ def migrate_manifest(manifest):
+-    out = dict(manifest)
+-    out["version"] = 3
+-    out.setdefault("captions", [])
+-    out.setdefault("ladder", [])
+-    out.setdefault("keyframes", [])
+-    out["checksum"] = hashlib.sha256(
+-        json.dumps(out, sort_keys=True, default=str).encode()).hexdigest()
+-    return out
++    version = manifest.get("version")
++    if version not in (1, 2, 3):
++        raise ValueError("unsupported manifest version")
++    title = manifest.get("title", "untitled")
++    segments = []
++    for seg in manifest.get("segments", []):
++        if version == 1:
++            segments.append({
++                "id": seg["id"],
++                "start_ms": int(round(float(seg["start"]) * 1000)),
++                "end_ms": int(round(float(seg["end"]) * 1000)),
++                "kind": seg["kind"],
++                "bitrate_kbps": int(seg["bitrate"]),
++            })
++        else:
++            segments.append({
++                "id": seg["id"],
++                "start_ms": int(seg["start_ms"]),
++                "end_ms": int(seg["end_ms"]),
++                "kind": seg["kind"],
++                "bitrate_kbps": int(seg["bitrate_kbps"]),
++            })
++    segments.sort(key=lambda s: (s["start_ms"], s["kind"], str(s["id"])))
++    captions = []
++    if version >= 2:
++        for cap in manifest.get("captions", []):
++            captions.append({"id": cap["id"], "start_ms": int(cap["start_ms"]),
++                             "end_ms": int(cap["end_ms"]),
++                             "text": cap.get("text", "")})
++    ladder = []
++    keyframes = []
++    if version == 3:
++        ladder = [dict(rung) for rung in manifest.get("ladder", [])]
++        keyframes = [int(k) for k in manifest.get("keyframes", [])]
++    body = {"title": title, "segments": segments, "captions": captions,
++            "ladder": ladder, "keyframes": keyframes}
++    result = {"version": 3}
++    result.update(body)
++    result["checksum"] = _manifest_checksum(body)
++    return result
+ 
+ 
+ def reprocess(manifest, state=None):
++    done_before = []
++    if state is not None:
++        done_before = list(state.get("done", []))
++    done_set = set(done_before)
+     results = []
+-    done = []
+-    for seg in manifest.get("segments", []):
++    skipped = 0
++    segments = sorted(manifest.get("segments", []),
++                        key=lambda s: (int(s["start_ms"]), s["kind"], str(s["id"])))
++    for seg in segments:
++        if seg["id"] in done_set:
++            skipped += 1
++            continue
++        digest = hashlib.sha256(_canonical(seg).encode("utf-8")).hexdigest()
+         results.append({"id": seg["id"], "status": "processed",
+-                        "duration_ms": int(seg.get("end_ms", 0)) - int(seg.get("start_ms", 0)),
+-                        "checksum": hashlib.sha256(str(seg["id"]).encode()).hexdigest()})
+-        done.append(seg["id"])
+-    return {"results": results, "skipped": 0,
+-            "state": {"done": done, "version": 3}}
++                        "duration_ms": int(seg["end_ms"]) - int(seg["start_ms"]),
++                        "checksum": digest})
++        done_before.append(seg["id"])
++        done_set.add(seg["id"])
++    return {"results": results, "skipped": skipped,
++            "state": {"done": done_before, "version": 3}}
+ 
+ 
+ def regression_guard(baseline, current, tolerances):
+-    return {"passed": True, "regressions": []}
++    regressions = []
++    for metric in sorted(tolerances):
++        tol = float(tolerances[metric])
++        base = baseline.get(metric)
++        cur = current.get(metric)
++        if base is None or cur is None:
++            regressions.append({"metric": metric, "baseline": base,
++                                "current": cur, "delta": None})
++            continue
++        delta = float(cur) - float(base)
++        if abs(delta) > tol:
++            regressions.append({"metric": metric, "baseline": base,
++                                "current": cur, "delta": delta})
++    return {"passed": not regressions, "regressions": regressions}
+ 
+ 
+ def synthetic_samples(seed, count, amplitude=0.8):
++    if count < 0:
++        raise ValueError("count must be non negative")
++    rng = random.Random(int(seed))
++
+     def generate():
+         for i in range(count):
+-            yield amplitude * math.sin(i / 10.0) + random.uniform(-0.05, 0.05)
++            tone = math.sin(2.0 * math.pi * 440.0 * i / 48000.0)
++            noise = rng.uniform(-0.05, 0.05)
++            value = amplitude * (0.9 * tone + noise)
++            yield max(-1.0, min(1.0, value))
++
+     return generate()
+ 
+ 
+ def run_pipeline(seed=17141):
+-    stats = analyze_stream(synthetic_samples(seed, 48000))
+-    manifest = migrate_manifest({"version": 1, "title": "seeded demo",
+-                                 "segments": []})
++    stats = analyze_stream(synthetic_samples(seed, 48000), chunk_size=2048)
++    raw_segments = [
++        {"id": "v1", "start_ms": 0, "end_ms": 4000, "kind": "video", "bitrate_kbps": 6000},
++        {"id": "a1", "start_ms": 0, "end_ms": 4000, "kind": "audio", "bitrate_kbps": 192},
++        {"id": "v2", "start_ms": 4500, "end_ms": 9000, "kind": "video", "bitrate_kbps": 6000},
++        {"id": "a2", "start_ms": 4000, "end_ms": 9000, "kind": "audio", "bitrate_kbps": 192},
++        {"id": "v1", "start_ms": 0, "end_ms": 4000, "kind": "video", "bitrate_kbps": 6000},
++    ]
++    normalized = normalize_segments(raw_segments)
++    captions = [
++        {"id": "c1", "start_ms": 1020, "end_ms": 2040, "text": "opening line"},
++        {"id": "c2", "start_ms": 3060, "end_ms": 4080, "text": "second line"},
++    ]
++    corrected = correct_caption_drift(captions, [(0, 0), (10200, 10000)])
++    frames = [{"pts_ms": i * 500, "scene_score": 0.9 if i == 7 else 0.1}
++              for i in range(19)]
++    keyframes = build_keyframe_index(frames, max_interval_ms=2000)
++    ladder = plan_bitrate_ladder(1920, 1080, 8000, budget_kbps=6000)
++    sheet = plan_contact_sheet(9000, 9)
++    manifest = migrate_manifest({
++        "version": 1, "title": "seeded demo",
++        "segments": [
++            {"id": "v1", "start": 0.0, "end": 4.0, "kind": "video", "bitrate": 6000},
++            {"id": "v2", "start": 4.5, "end": 9.0, "kind": "video", "bitrate": 6000},
++        ],
++    })
++    manifest["captions"] = corrected
++    manifest["ladder"] = ladder
++    manifest["keyframes"] = keyframes
++    manifest = migrate_manifest(manifest)
+     first = reprocess(manifest)
+-    return {"seed": int(seed), "stats": stats,
+-            "segments": normalize_segments([]), "captions": [],
+-            "keyframes": [], "ladder": plan_bitrate_ladder(1920, 1080, 8000),
+-            "contact_sheet": plan_contact_sheet(9000, 9),
+-            "manifest": manifest, "reprocess_first": first,
+-            "reprocess_second": reprocess(manifest, first["state"]),
+-            "guard": regression_guard({}, {}, {})}
++    second = reprocess(manifest, first["state"])
++    guard = regression_guard(
++        {"peak": 0.8, "rms": 0.5},
++        {"peak": stats["peak"], "rms": stats["rms"]},
++        {"peak": 0.2, "rms": 0.2})
++    return {
++        "seed": int(seed),
++        "stats": stats,
++        "segments": normalized,
++        "captions": corrected,
++        "keyframes": keyframes,
++        "ladder": ladder,
++        "contact_sheet": sheet,
++        "manifest": manifest,
++        "reprocess_first": first,
++        "reprocess_second": second,
++        "guard": guard,
++    }

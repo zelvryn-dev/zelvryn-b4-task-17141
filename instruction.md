@@ -1,0 +1,117 @@
+# StreamForge: sustained maintenance of a media pipeline
+
+## Bottleneck profile and measurable targets
+
+The hot path is sample analysis over captures that can run for hours.
+The design targets are stated before any feature work because they
+constrain every later milestone:
+
+1. Memory cap: analyze_stream uses O(chunk_size) memory. Analyzing
+   1,000,000 generated samples must keep peak traced Python allocation
+   under 4 MiB. Materializing the stream is a defect, not a tradeoff.
+2. Throughput floor: 300,000 samples must analyze in under 10 seconds
+   on a modest CI core, and the reference runs far faster than that.
+3. Determinism: every synthetic input derives from an explicit integer
+   seed. Same seed, same samples, same manifest checksum, same
+   reprocessing state, on every run and every machine.
+4. Planning latency: bitrate ladder and contact sheet planning are
+   O(rungs) and O(count). Two thousand ladder plans must finish in
+   under 5 seconds.
+5. Idempotence: migration and reprocessing are safe to rerun after a
+   crash. A second run changes nothing and reports zero new work.
+
+## Context
+
+StreamForge is a small audio and video processing service maintained
+across four requirement rounds. Each round builds on invariants from
+the earlier rounds, so a fix that breaks an earlier contract fails the
+later milestones. The workspace ships an incomplete baseline in
+workspace/streamforge/core.py. Implement the public API exported by
+workspace/streamforge/__init__.py using only the Python standard
+library. Do not add dependencies.
+
+## M1: segment ingest and loudness analysis
+
+analyze_stream(samples, chunk_size=1024, sample_rate=48000) consumes
+any iterable, including a generator, in bounded memory and returns a
+dict with count, peak (maximum absolute value), rms, mean,
+zero_crossings (sign changes, including across chunk boundaries),
+clipped (samples with absolute value at least 0.999) and duration_s.
+Empty input returns zeros. Non positive chunk_size or sample_rate
+raises ValueError.
+
+normalize_segments(segments) takes dicts with id, start_ms, end_ms,
+kind (audio or video) and bitrate_kbps. It dedupes by id keeping the
+first occurrence, sorts by start_ms then kind then id, reports gaps
+per kind where a segment starts after the furthest end seen so far in
+that kind, and returns segments, gaps and total_duration_ms. Invalid
+ranges, kinds or bitrates raise ValueError. Inputs are never mutated.
+
+synthetic_samples(seed, count, amplitude=0.8) returns an iterator of
+deterministic samples bounded by amplitude in absolute value. The same
+seed reproduces the same sequence and a different seed changes it.
+
+## M2: caption timing and keyframe index
+
+correct_caption_drift(captions, anchors) fits a linear map from
+observed to true milliseconds by least squares over anchor pairs.
+Zero anchors means identity, one anchor means a pure shift, and a
+degenerate anchor set falls back to a mean shift. The slope is clamped
+to the range 0.5 to 2.0. Output captions keep id and text, start_ms is
+clamped to be non negative and non decreasing across the list, and
+every caption lasts at least 100 ms. Inputs are never mutated. This
+round depends on M1 segment timing being exact, because corrected
+captions are later embedded in the M4 manifest.
+
+build_keyframe_index(frames, max_interval_ms=2000,
+scene_threshold=0.8) returns sorted pts_ms values selecting the first
+frame, every frame whose scene_score reaches the threshold, and any
+frame at least max_interval_ms after the last selected frame.
+
+## M3: adaptive ladder and contact sheet under budget
+
+plan_bitrate_ladder(width, height, source_bitrate_kbps,
+budget_kbps=None) returns rungs for standard heights 2160, 1440,
+1080, 720, 480, 360 and 240 that do not exceed the source height, or
+a single rung at the source height when the source is smaller than
+240. Widths scale proportionally and stay even. The top rung bitrate
+equals the source bitrate capped by the budget, lower rungs decrease
+strictly, and no rung exceeds the budget or drops below 50 kbps.
+
+plan_contact_sheet(duration_ms, count, thumb_width=320,
+thumb_height=180) places count timestamps evenly between 5 percent
+and 95 percent of the duration inclusive, with a single thumbnail at
+the midpoint. It returns timestamps_ms, cols, rows, thumb_width,
+thumb_height, sheet_width and sheet_height, where cols is the ceiling
+of the square root of count.
+
+## M4: schema migration, checkpoint resume, regression guard
+
+migrate_manifest(manifest) upgrades version 1 manifests (segment
+start and end in seconds, bitrate field) and version 2 manifests
+(millisecond fields plus captions) to version 3 with segments,
+captions, ladder, keyframes and a sha256 checksum over the canonical
+JSON body (sorted keys, compact separators, covering title, segments,
+captions, ladder and keyframes). Migration is idempotent and never
+mutates its input. Unknown versions raise ValueError.
+
+reprocess(manifest, state=None) processes manifest segments in start
+order, skipping ids already present in state done, and returns
+results with id, status, duration_ms and a sha256 checksum of the
+canonical segment JSON, plus skipped count and the new state. Rerunning
+with the returned state processes nothing. This is the checkpoint
+resume contract that makes long maintenance jobs crash safe.
+
+regression_guard(baseline, current, tolerances) compares numeric
+metrics and returns passed plus a regressions list with metric,
+baseline, current and delta. A missing metric is a regression.
+
+run_pipeline(seed=17141) wires all four milestones together on seeded
+synthetic data and returns a deterministic summary. The CLI entry
+python3 -m streamforge [seed] prints that summary as JSON, and
+workspace/bench.py measures analyzer throughput and peak memory.
+
+## Acceptance
+
+All behavior tests pass, the unmodified baseline fails them, and the
+performance bounds above hold. Only standard library code is allowed.

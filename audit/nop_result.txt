@@ -1,0 +1,11 @@
+variant=nop
+command=python3 -m unittest discover -s tests
+seed=17141
+exit_code=1
+elapsed_s=3.573
+AssertionError: 32512624 not less than 4194304
+
+----------------------------------------------------------------------
+Ran 65 tests in 3.452s
+
+FAILED (failures=38, errors=1)
