@@ -23,7 +23,7 @@ def attempt(name, mutate):
         if mutate == "reference":
             apply_patch(workdir, "reference.patch")
         elif mutate == "naive_peak_fix":
-            core = workdir / "workspace" / "streamforge" / "core.py"
+            core = workdir / "workspace" / "streamforge" / "probe_parser.py"
             core.write_text(core.read_text().replace(
                 '"peak": max(data),',
                 '"peak": max(abs(x) for x in data),'))

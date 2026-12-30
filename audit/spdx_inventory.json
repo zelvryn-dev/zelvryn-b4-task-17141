@@ -9,14 +9,28 @@
       "name": "python standard library",
       "spdx": "PSF-2.0",
       "source": "python 3.12"
+    },
+    {
+      "name": "python base image python:3.12.7-slim-bookworm",
+      "spdx": "PSF-2.0",
+      "source": "docker official image"
+    },
+    {
+      "name": "postgres image postgres:16-alpine",
+      "spdx": "PostgreSQL",
+      "source": "docker official image"
     }
   ],
   "imports_found": [
     "_common",
     "ast",
+    "collections",
     "copy",
+    "dataclasses",
     "datetime",
     "hashlib",
+    "hmac",
+    "http",
     "json",
     "math",
     "os",
@@ -24,6 +38,7 @@
     "random",
     "re",
     "shutil",
+    "sqlite3",
     "streamforge",
     "subprocess",
     "sys",

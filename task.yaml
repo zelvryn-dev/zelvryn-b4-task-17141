@@ -3,7 +3,7 @@ name: streamforge-media-maintenance
 category: B4
 domain: audio-video-processing
 difficulty: expert
-description: Multi-round requirement evolution and sustained maintenance of a bounded-memory media pipeline.
+description: Multi-round requirement evolution and sustained maintenance of a bounded-memory media pipeline service.
 instruction: instruction.md
 environment:
   dockerfile: Dockerfile
@@ -11,6 +11,8 @@ environment:
   workspace: workspace
   python: "3.12"
   dependencies: []
+  services:
+    - postgres:16-alpine
 timeouts:
   solve_seconds: 14400
   verify_seconds: 1800

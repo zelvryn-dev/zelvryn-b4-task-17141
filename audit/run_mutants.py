@@ -1,6 +1,6 @@
 """Real mutation testing against the behavior suite.
 
-Each mutant is a semantic edit to the reference core, executed in a
+Each mutant is a semantic edit to one reference module, executed in a
 clean copy against the milestone test module that covers the mutated
 contract. A mutant is detected when that module fails. The report path
 can be redirected with the MUTATION_REPORT environment variable so
@@ -86,6 +86,39 @@ MUTANTS = [
 ]
 
 
+MODULES = {
+    "peak_ignores_negative": "probe_parser.py",
+    "rms_without_sqrt": "probe_parser.py",
+    "clip_threshold_wrong": "probe_parser.py",
+    "crossing_sign_flipped": "probe_parser.py",
+    "mean_off_by_one": "probe_parser.py",
+    "duration_halved": "probe_parser.py",
+    "seed_ignored": "probe_parser.py",
+    "dedupe_removed": "segment_packager.py",
+    "gap_comparison_flipped": "segment_packager.py",
+    "segment_sort_reversed": "segment_packager.py",
+    "range_validation_weakened": "segment_packager.py",
+    "drift_slope_sign": "subtitle_track.py",
+    "drift_intercept_sign": "subtitle_track.py",
+    "single_anchor_shift_sign": "subtitle_track.py",
+    "min_caption_duration": "subtitle_track.py",
+    "monotonic_guard_removed": "subtitle_track.py",
+    "scene_cut_ignored": "subtitle_track.py",
+    "keyframe_interval_doubled": "subtitle_track.py",
+    "drift_output_offset": "subtitle_track.py",
+    "budget_cap_removed": "abr_ladder.py",
+    "ladder_heights_inverted": "abr_ladder.py",
+    "odd_rung_widths": "abr_ladder.py",
+    "contact_window_start_zero": "abr_ladder.py",
+    "contact_window_end_full": "abr_ladder.py",
+    "contact_grid_single_row": "abr_ladder.py",
+    "migration_seconds_scale": "job_store.py",
+    "checksum_ignores_title": "job_store.py",
+    "reprocess_skip_removed": "job_store.py",
+    "guard_tolerance_inflated": "media_models.py",
+}
+
+
 def main():
     results = []
     detected = 0
@@ -94,7 +127,8 @@ def main():
         started = time.perf_counter()
         try:
             apply_patch(workdir, "reference.patch")
-            core = workdir / "workspace" / "streamforge" / "core.py"
+            core = (workdir / "workspace" / "streamforge"
+                    / MODULES[name])
             text = core.read_text()
             for old, new in edits:
                 if old not in text:

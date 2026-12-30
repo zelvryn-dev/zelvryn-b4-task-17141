@@ -28,10 +28,15 @@ was executed, not just described.
    audit/mutation_report.json shows the tests actually pin behavior.
 5. audit/run_model_trial.py records that the baseline and a naive
    single fix both fail the full suite in isolated sandbox copies.
+6. tests/test_service_modules.py pins the correct service modules
+   (graph, quota, webhook, control router, job store, schema,
+   playlists, WebVTT) so a solver cannot gut them to pass.
 
 ## Isolation
 
-The solve service in docker-compose.yml mounts only the workspace.
-Tests, solution, checkpoints and audit material are not visible to a
-solver container. The verify service mounts the whole repository and
+The solve service in docker-compose.yml mounts only the workspace
+and talks to the Postgres db service over the compose network. Tests,
+solution, checkpoints and audit material are not visible to a solver
+container, and the Dockerfile copies only workspace code plus
+instruction.md. The verify service mounts the whole repository and
 runs audit/verify_all.sh.

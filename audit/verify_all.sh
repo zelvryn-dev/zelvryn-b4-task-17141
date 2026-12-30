@@ -44,6 +44,15 @@ echo "== milestone checkpoint replay =="
 MILESTONES_REPORT="$TMP/milestones_report.json" python3 audit/run_milestones.py || FAIL=1
 echo "== compliance scan =="
 COMPLIANCE_OUT_DIR="$TMP/compliance" python3 audit/scan_compliance.py || FAIL=1
+echo "== static compose and dockerfile checks =="
+grep -q "postgres:16-alpine" docker-compose.yml || FAIL=1
+grep -q "service_healthy" docker-compose.yml || FAIL=1
+grep -q "pg_isready" docker-compose.yml || FAIL=1
+test -f db/init/001_schema.sql || FAIL=1
+test -f db/init/002_seed.sql || FAIL=1
+if grep -qE "tests/|solution/|checkpoints/" Dockerfile; then FAIL=1; fi
+grep -q "python:3.12.7-slim-bookworm" Dockerfile || FAIL=1
+echo "static checks done"
 echo "== bench smoke =="
 (cd "$TMP/oracle/workspace" && python3 bench.py 200000 17141) || FAIL=1
 if [ -f audit/SHA256SUMS ]; then

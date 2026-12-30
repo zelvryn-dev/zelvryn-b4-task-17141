@@ -1,107 +1,134 @@
-"""StreamForge baseline. Known incomplete: see instruction.md milestones."""
-import hashlib
-import json
-import math
-import random
+"""StreamForge facade: public API wiring over the service modules.
 
+Bottleneck profile first: sample analysis is the hot path, bounded to
+O(chunk_size) memory with a 4 MiB traced cap at 1,000,000 samples and
+a 300,000 sample throughput floor far inside 10 seconds. Planning
+stages are O(rungs) and O(count). Every synthetic input derives from
+an explicit integer seed, so pipeline output, manifest checksums and
+reprocessing state are deterministic across runs. This module only
+wires stages together; the contracts live in the service modules:
+probe_parser (ingest), segment_packager (normalize and HLS),
+subtitle_track (drift and keyframes), abr_ladder (renditions),
+job_store (migration, resume, persistence), transcode_dag,
+quota_scheduler, webhook_notifier and http_control_api.
+"""
+from .abr_ladder import plan_bitrate_ladder, plan_contact_sheet
+from .config import load_settings
+from .http_control_api import handle_request
+from .job_store import JobStore, migrate_manifest, reprocess
+from .media_models import regression_guard
+from .probe_parser import analyze_stream, parse_probe, synthetic_samples
+from .quota_scheduler import QuotaScheduler, plan_upload_resume
+from .seed_data import (seed_captions, seed_frames, seed_manifest_v2,
+                        seed_probe_payload, seed_segments)
+from .segment_packager import (normalize_segments, render_master_playlist,
+                               render_media_playlist)
+from .subtitle_track import (build_keyframe_index, correct_caption_drift,
+                             render_webvtt)
+from .transcode_dag import build_transcode_dag, watermark_filter
+from .webhook_notifier import DeliveryLog, build_payload, sign_payload
 
-def analyze_stream(samples, chunk_size=1024, sample_rate=48000):
-    data = list(samples)
-    if not data:
-        return {"count": 0, "peak": 0.0, "rms": 0.0, "mean": 0.0,
-                "zero_crossings": 0, "clipped": 0, "duration_s": 0.0}
-    crossings = 0
-    for start in range(0, len(data), chunk_size):
-        block = data[start:start + chunk_size]
-        for a, b in zip(block, block[1:]):
-            if a * b < 0:
-                crossings += 1
-    return {
-        "count": len(data),
-        "peak": max(data),
-        "rms": sum(abs(x) for x in data) / len(data),
-        "mean": sum(data) / len(data),
-        "zero_crossings": crossings,
-        "clipped": sum(1 for x in data if x > 1.0),
-        "duration_s": len(data) / sample_rate,
-    }
-
-
-def normalize_segments(segments):
-    kept = [dict(s) for s in segments]
-    kept.sort(key=lambda s: s["start_ms"])
-    total = 0
-    if kept:
-        total = kept[-1]["end_ms"] - kept[0]["start_ms"]
-    return {"segments": kept, "gaps": [], "total_duration_ms": total}
-
-
-def correct_caption_drift(captions, anchors):
-    return [dict(c) for c in captions]
-
-
-def build_keyframe_index(frames, max_interval_ms=2000, scene_threshold=0.8):
-    return [int(f["pts_ms"]) for f in frames]
-
-
-def plan_bitrate_ladder(width, height, source_bitrate_kbps, budget_kbps=None):
-    return [{"width": int(width), "height": int(height),
-             "bitrate_kbps": int(source_bitrate_kbps)}]
-
-
-def plan_contact_sheet(duration_ms, count, thumb_width=320, thumb_height=180):
-    stamps = [int(duration_ms * i / count) for i in range(count)]
-    cols = int(math.ceil(math.sqrt(count)))
-    rows = int(math.ceil(count / cols))
-    return {"timestamps_ms": stamps, "cols": cols, "rows": rows,
-            "thumb_width": thumb_width, "thumb_height": thumb_height,
-            "sheet_width": cols * thumb_width,
-            "sheet_height": rows * thumb_height}
-
-
-def migrate_manifest(manifest):
-    out = dict(manifest)
-    out["version"] = 3
-    out.setdefault("captions", [])
-    out.setdefault("ladder", [])
-    out.setdefault("keyframes", [])
-    out["checksum"] = hashlib.sha256(
-        json.dumps(out, sort_keys=True, default=str).encode()).hexdigest()
-    return out
-
-
-def reprocess(manifest, state=None):
-    results = []
-    done = []
-    for seg in manifest.get("segments", []):
-        results.append({"id": seg["id"], "status": "processed",
-                        "duration_ms": int(seg.get("end_ms", 0)) - int(seg.get("start_ms", 0)),
-                        "checksum": hashlib.sha256(str(seg["id"]).encode()).hexdigest()})
-        done.append(seg["id"])
-    return {"results": results, "skipped": 0,
-            "state": {"done": done, "version": 3}}
-
-
-def regression_guard(baseline, current, tolerances):
-    return {"passed": True, "regressions": []}
-
-
-def synthetic_samples(seed, count, amplitude=0.8):
-    def generate():
-        for i in range(count):
-            yield amplitude * math.sin(i / 10.0) + random.uniform(-0.05, 0.05)
-    return generate()
+__all__ = [
+    "analyze_stream", "build_keyframe_index", "correct_caption_drift",
+    "migrate_manifest", "normalize_segments", "plan_bitrate_ladder",
+    "plan_contact_sheet", "regression_guard", "reprocess",
+    "run_pipeline", "synthetic_samples",
+]
 
 
 def run_pipeline(seed=17141):
-    stats = analyze_stream(synthetic_samples(seed, 48000))
-    manifest = migrate_manifest({"version": 1, "title": "seeded demo",
-                                 "segments": []})
+    """Run every milestone stage over seeded data, deterministically.
+
+    Returns the summary dict the CLI prints: loudness stats, segment
+    normalization, corrected captions, keyframes, ladder, contact
+    sheet, migrated manifest, two reprocess passes, the regression
+    guard verdict, plus the service extras (probe summary, playlists,
+    WebVTT, transcode graph, quota snapshot, upload resume plan, job
+    store counts and the signed webhook payload).
+    """
+    settings = load_settings({})
+    stats = analyze_stream(
+        synthetic_samples(seed, 48000),
+        chunk_size=settings["chunk_size"],
+        sample_rate=settings["sample_rate"])
+    probe = parse_probe(seed_probe_payload())
+    segments = normalize_segments(seed_segments())
+    raw_captions, anchors = seed_captions()
+    captions = correct_caption_drift(raw_captions, anchors)
+    keyframes = build_keyframe_index(
+        seed_frames(), max_interval_ms=settings["max_interval_ms"],
+        scene_threshold=settings["scene_threshold"])
+    ladder = plan_bitrate_ladder(1920, 1080, 8000, budget_kbps=6000)
+    contact_sheet = plan_contact_sheet(9000, 9)
+    manifest = migrate_manifest(
+        seed_manifest_v2(captions, ladder, keyframes))
     first = reprocess(manifest)
-    return {"seed": int(seed), "stats": stats,
-            "segments": normalize_segments([]), "captions": [],
-            "keyframes": [], "ladder": plan_bitrate_ladder(1920, 1080, 8000),
-            "contact_sheet": plan_contact_sheet(9000, 9),
-            "manifest": manifest, "reprocess_first": first,
-            "reprocess_second": reprocess(manifest, first["state"]),
-            "guard": regression_guard({}, {}, {})}
+    second = reprocess(manifest, first["state"])
+    guard = regression_guard(
+        {"rms": 0.5, "peak": 0.8},
+        {"rms": stats["rms"], "peak": stats["peak"]},
+        {"rms": 0.5, "peak": 0.5})
+
+    dag = build_transcode_dag(ladder, len(segments["segments"]),
+                              watermark_text="streamforge")
+    scheduler = QuotaScheduler({"seed-tenant": 1},
+                               default_quota=settings["default_quota"])
+    scheduler.submit("job-seed-17141", "seed-tenant")
+    scheduler.submit("job-seed-17142", "seed-tenant")
+    promoted = scheduler.complete("job-seed-17141")
+    upload = plan_upload_resume(1048576, 262144, [0, 1, 3])
+
+    store = JobStore()
+    try:
+        status, created = handle_request(
+            "POST", "/jobs",
+            {"id": "job-seed-17141", "tenant": "seed-tenant",
+             "title": manifest["title"], "manifest": manifest}, store)
+        for result in first["results"]:
+            store.record_checkpoint("job-seed-17141", result["id"],
+                                    result["checksum"])
+        health_status, health = handle_request("GET", "/health", {}, store)
+        store_counts = store.counts()
+        done = store.done_set("job-seed-17141")
+    finally:
+        store.close()
+
+    payload = build_payload(
+        "job.packaged", "job-seed-17141", "seed-tenant",
+        detail={"checksum": manifest["checksum"],
+                "segments": len(manifest["segments"])},
+        logical_ts=int(seed))
+    signature = sign_payload(payload, "seed-%d" % int(seed))
+    log = DeliveryLog()
+    log.record(payload, signature, 200)
+
+    video_segments = [s for s in segments["segments"]
+                      if s["kind"] == "video"]
+    return {
+        "seed": int(seed),
+        "stats": stats,
+        "probe": probe,
+        "segments": segments,
+        "captions": captions,
+        "keyframes": keyframes,
+        "ladder": ladder,
+        "contact_sheet": contact_sheet,
+        "manifest": manifest,
+        "reprocess_first": first,
+        "reprocess_second": second,
+        "guard": guard,
+        "playlists": {
+            "master": render_master_playlist(ladder),
+            "media": render_media_playlist(video_segments),
+        },
+        "webvtt": render_webvtt(captions),
+        "watermark": watermark_filter("streamforge"),
+        "dag": dag.to_dict(),
+        "quota": {"promoted": promoted, "snapshot": scheduler.snapshot()},
+        "upload_resume": upload,
+        "control_api": {"create_status": status,
+                        "health_status": health_status, "health": health},
+        "job_store": {"counts": store_counts, "done": done},
+        "webhook": {"payload": payload, "signature": signature,
+                    "delivery": log.summary()},
+    }

@@ -19,16 +19,44 @@ constrain every later milestone:
    under 5 seconds.
 5. Idempotence: migration and reprocessing are safe to rerun after a
    crash. A second run changes nothing and reports zero new work.
+6. Scheduler latency: quota admission and upload resume planning are
+   counting and arithmetic, never scans over encode history.
 
-## Context
+## Context and module map
 
-StreamForge is a small audio and video processing service maintained
+StreamForge is an audio and video processing service maintained
 across four requirement rounds. Each round builds on invariants from
-the earlier rounds, so a fix that breaks an earlier contract fails the
-later milestones. The workspace ships an incomplete baseline in
-workspace/streamforge/core.py. Implement the public API exported by
-workspace/streamforge/__init__.py using only the Python standard
-library. Do not add dependencies.
+the earlier rounds, so a fix that breaks an earlier contract fails
+the later milestones. The workspace ships a service package under
+workspace/streamforge with a deliberately incomplete baseline spread
+across the modules that own each contract:
+
+1. media_models.py: segment, caption, frame, rendition and job
+   models, canonical JSON, sha256 helpers, regression guard.
+2. probe_parser.py: ffprobe style parsing, loudness windows,
+   analyze_stream and synthetic_samples.
+3. segment_packager.py: normalize_segments plus HLS master and media
+   playlist rendering.
+4. subtitle_track.py: caption drift correction, keyframe index and
+   WebVTT render and parse.
+5. abr_ladder.py: bitrate ladder and contact sheet planning.
+6. job_store.py: manifest migration, checkpoint resume reprocessing
+   and the SQLite backed job store.
+7. transcode_dag.py: transcode task graph, watermark step, retries.
+8. quota_scheduler.py: per tenant concurrency quotas, token bucket,
+   chunked upload resume planning.
+9. webhook_notifier.py: signed lifecycle webhooks and backoff.
+10. http_control_api.py: pure function control router plus a stdlib
+    http.server handler factory.
+11. sql_schema.py: Postgres and SQLite DDL, migrations, seed rows.
+12. seed_data.py and config.py: deterministic fixtures and settings.
+13. core.py: the public API facade and run_pipeline wiring.
+
+Implement the public API exported by workspace/streamforge/__init__.py
+using only the Python standard library. Do not add dependencies. The
+compose environment provides a Postgres 16 service with init schema
+and seed scripts under db/init; the offline path uses the same schema
+on SQLite through the standard library.
 
 ## M1: segment ingest and loudness analysis
 
@@ -106,10 +134,11 @@ regression_guard(baseline, current, tolerances) compares numeric
 metrics and returns passed plus a regressions list with metric,
 baseline, current and delta. A missing metric is a regression.
 
-run_pipeline(seed=17141) wires all four milestones together on seeded
-synthetic data and returns a deterministic summary. The CLI entry
-python3 -m streamforge [seed] prints that summary as JSON, and
-workspace/bench.py measures analyzer throughput and peak memory.
+run_pipeline(seed=17141) wires all four milestones and the service
+extras together on seeded synthetic data and returns a deterministic
+summary. The CLI entry python3 -m streamforge [seed] prints that
+summary as JSON, and workspace/bench.py measures analyzer throughput
+and peak memory.
 
 ## Acceptance
 

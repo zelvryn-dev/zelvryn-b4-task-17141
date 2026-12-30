@@ -59,8 +59,8 @@ def main():
                 "step": "checkpoint_replay",
                 "milestone": e["milestone"], "duration_s": e["elapsed_s"],
                 "passed": e["passed"], "summary": e["summary"],
-                "tokens": None,
-                "note": "offline sandbox replay, token count not available",
+                "input_tokens": 0, "output_tokens": 0,
+                "note": "offline sandbox replay, no model tokens consumed",
             }))
         pathlib.Path(trace_path).write_text("\n".join(lines) + "\n")
     return 0 if report["all_passed"] else 1

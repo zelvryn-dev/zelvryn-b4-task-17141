@@ -8,175 +8,175 @@
       "mutant": "peak_ignores_negative",
       "tests": "test_m1_ingest.py",
       "status": "detected",
-      "elapsed_s": 0.109
+      "elapsed_s": 0.153
     },
     {
       "mutant": "rms_without_sqrt",
       "tests": "test_m1_ingest.py",
       "status": "detected",
-      "elapsed_s": 0.11
+      "elapsed_s": 0.153
     },
     {
       "mutant": "clip_threshold_wrong",
       "tests": "test_m1_ingest.py",
       "status": "detected",
-      "elapsed_s": 0.109
+      "elapsed_s": 0.153
     },
     {
       "mutant": "crossing_sign_flipped",
       "tests": "test_m1_ingest.py",
       "status": "detected",
-      "elapsed_s": 0.135
+      "elapsed_s": 0.144
     },
     {
       "mutant": "mean_off_by_one",
       "tests": "test_m1_ingest.py",
       "status": "detected",
-      "elapsed_s": 0.12
+      "elapsed_s": 0.151
     },
     {
       "mutant": "duration_halved",
       "tests": "test_m1_ingest.py",
       "status": "detected",
-      "elapsed_s": 0.105
+      "elapsed_s": 0.158
     },
     {
       "mutant": "dedupe_removed",
       "tests": "test_m1_ingest.py",
       "status": "detected",
-      "elapsed_s": 0.105
+      "elapsed_s": 0.145
     },
     {
       "mutant": "gap_comparison_flipped",
       "tests": "test_m1_ingest.py",
       "status": "detected",
-      "elapsed_s": 0.105
+      "elapsed_s": 0.171
     },
     {
       "mutant": "segment_sort_reversed",
       "tests": "test_m1_ingest.py",
       "status": "detected",
-      "elapsed_s": 0.106
+      "elapsed_s": 0.156
     },
     {
       "mutant": "range_validation_weakened",
       "tests": "test_m1_ingest.py",
       "status": "detected",
-      "elapsed_s": 0.113
+      "elapsed_s": 0.195
     },
     {
       "mutant": "seed_ignored",
       "tests": "test_m1_ingest.py",
       "status": "detected",
-      "elapsed_s": 0.113
+      "elapsed_s": 0.148
     },
     {
       "mutant": "drift_slope_sign",
       "tests": "test_m2_timing.py",
       "status": "detected",
-      "elapsed_s": 0.097
+      "elapsed_s": 0.156
     },
     {
       "mutant": "drift_intercept_sign",
       "tests": "test_m2_timing.py",
       "status": "detected",
-      "elapsed_s": 0.101
+      "elapsed_s": 0.139
     },
     {
       "mutant": "single_anchor_shift_sign",
       "tests": "test_m2_timing.py",
       "status": "detected",
-      "elapsed_s": 0.096
+      "elapsed_s": 0.144
     },
     {
       "mutant": "min_caption_duration",
       "tests": "test_m2_timing.py",
       "status": "detected",
-      "elapsed_s": 0.094
+      "elapsed_s": 0.136
     },
     {
       "mutant": "monotonic_guard_removed",
       "tests": "test_m2_timing.py",
       "status": "detected",
-      "elapsed_s": 0.1
+      "elapsed_s": 0.139
     },
     {
       "mutant": "scene_cut_ignored",
       "tests": "test_m2_timing.py",
       "status": "detected",
-      "elapsed_s": 0.093
+      "elapsed_s": 0.139
     },
     {
       "mutant": "keyframe_interval_doubled",
       "tests": "test_m2_timing.py",
       "status": "detected",
-      "elapsed_s": 0.094
+      "elapsed_s": 0.155
     },
     {
       "mutant": "drift_output_offset",
       "tests": "test_m2_timing.py",
       "status": "detected",
-      "elapsed_s": 0.097
+      "elapsed_s": 0.146
     },
     {
       "mutant": "budget_cap_removed",
       "tests": "test_m3_ladder.py",
       "status": "detected",
-      "elapsed_s": 0.095
+      "elapsed_s": 0.169
     },
     {
       "mutant": "ladder_heights_inverted",
       "tests": "test_m3_ladder.py",
       "status": "detected",
-      "elapsed_s": 0.102
+      "elapsed_s": 0.141
     },
     {
       "mutant": "odd_rung_widths",
       "tests": "test_m3_ladder.py",
       "status": "detected",
-      "elapsed_s": 0.096
+      "elapsed_s": 0.14
     },
     {
       "mutant": "contact_window_start_zero",
       "tests": "test_m3_ladder.py",
       "status": "detected",
-      "elapsed_s": 0.105
+      "elapsed_s": 0.157
     },
     {
       "mutant": "contact_window_end_full",
       "tests": "test_m3_ladder.py",
       "status": "detected",
-      "elapsed_s": 0.103
+      "elapsed_s": 0.154
     },
     {
       "mutant": "contact_grid_single_row",
       "tests": "test_m3_ladder.py",
       "status": "detected",
-      "elapsed_s": 0.099
+      "elapsed_s": 0.143
     },
     {
       "mutant": "migration_seconds_scale",
       "tests": "test_m4_maintenance.py",
       "status": "detected",
-      "elapsed_s": 0.331
+      "elapsed_s": 0.298
     },
     {
       "mutant": "checksum_ignores_title",
       "tests": "test_m4_maintenance.py",
       "status": "detected",
-      "elapsed_s": 0.315
+      "elapsed_s": 0.288
     },
     {
       "mutant": "reprocess_skip_removed",
       "tests": "test_m4_maintenance.py",
       "status": "detected",
-      "elapsed_s": 0.316
+      "elapsed_s": 0.28
     },
     {
       "mutant": "guard_tolerance_inflated",
       "tests": "test_m4_maintenance.py",
       "status": "detected",
-      "elapsed_s": 0.316
+      "elapsed_s": 0.289
     }
   ]
 }

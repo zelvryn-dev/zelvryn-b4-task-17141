@@ -7,6 +7,11 @@
     "regression guard flags missing metrics and tolerance breaches",
     "run_pipeline output is byte identical across repeated seeded runs"
   ],
+  "modules": [
+    "workspace/streamforge/job_store.py",
+    "workspace/streamforge/media_models.py",
+    "workspace/streamforge/core.py"
+  ],
   "tests": "tests/test_m4_maintenance.py",
   "seed": 17141,
   "replay": "apply solution/reference.patch in a clean copy, then run the milestone test module"

@@ -7,6 +7,9 @@
     "every caption lasts at least 100 ms",
     "keyframe gaps never exceed max_interval_ms plus one frame step"
   ],
+  "modules": [
+    "workspace/streamforge/subtitle_track.py"
+  ],
   "tests": "tests/test_m2_timing.py",
   "seed": 17141,
   "replay": "apply solution/reference.patch in a clean copy, then run the milestone test module"

@@ -1,7 +1,26 @@
 services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: streamforge
+      POSTGRES_USER: streamforge
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U streamforge -d streamforge"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
   solve:
     build: .
     working_dir: /workspace
+    environment:
+      DATABASE_URL: postgres://streamforge@db:5432/streamforge
+    depends_on:
+      db:
+        condition: service_healthy
     volumes:
       - ./workspace:/workspace
     command: ["python3", "-m", "streamforge", "17141"]
@@ -11,3 +30,5 @@ services:
     volumes:
       - .:/repo
     command: ["sh", "audit/verify_all.sh"]
+volumes:
+  db-data:

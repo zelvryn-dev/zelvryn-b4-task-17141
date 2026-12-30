@@ -6,6 +6,9 @@
     "rung bitrates strictly decrease and widths stay even",
     "contact sheet timestamps stay inside the 5 to 95 percent window"
   ],
+  "modules": [
+    "workspace/streamforge/abr_ladder.py"
+  ],
   "tests": "tests/test_m3_ladder.py",
   "seed": 17141,
   "replay": "apply solution/reference.patch in a clean copy, then run the milestone test module"
