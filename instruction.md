@@ -28,7 +28,7 @@ StreamForge is an audio and video processing service maintained
 across four requirement rounds. Each round builds on invariants from
 the earlier rounds, so a fix that breaks an earlier contract fails
 the later milestones. The workspace ships a service package under
-workspace/streamforge with a deliberately incomplete baseline spread
+workspace/streamforge with a baseline implementation spread
 across the modules that own each contract:
 
 1. media_models.py: segment, caption, frame, rendition and job
@@ -51,12 +51,32 @@ across the modules that own each contract:
 11. sql_schema.py: Postgres and SQLite DDL, migrations, seed rows.
 12. seed_data.py and config.py: deterministic fixtures and settings.
 13. core.py: the public API facade and run_pipeline wiring.
+14. pg_store.py: Postgres job store over the real pg8000 driver.
+15. cache_store.py: job summary cache over the real redis client,
+    with an in-process memory cache for offline runs only.
+16. http_service.py: ThreadingHTTPServer socket shell with injected
+    dispatch and health callbacks.
 
 Implement the public API exported by workspace/streamforge/__init__.py
-using only the Python standard library. Do not add dependencies. The
-compose environment provides a Postgres 16 service with init schema
-and seed scripts under db/init; the offline path uses the same schema
-on SQLite through the standard library.
+using the Python standard library plus the two pinned drivers in
+requirements.lock: pg8000 1.31.2 for Postgres and redis 5.2.1 for
+the cache. Do not add other dependencies. The compose environment
+provides Postgres 16.4 and Redis 7.2 services on an internal network,
+an api service running the real HTTP server, a solve service that
+mounts only the workspace, and a verify service that runs the full
+suite including live integration checks. The single init script
+under db/init creates the schema and seed rows. Offline, the same
+schema runs on SQLite and the cache falls back to memory, so unit
+tests stay hermetic without any server.
+
+Service contract: when PGHOST is set, jobs and checkpoints persist
+in Postgres through pg8000.dbapi transactions. When REDIS_HOST is
+set, job summaries are cached with setex and a 300 second TTL and
+done sets are stored with sadd through redis.Redis. The HTTP
+service binds a TCP port and exposes GET /health, which probes
+Postgres with SELECT 1 and Redis with PING on every request, the
+job routes from the control router, and POST /pipeline, which runs
+the installed core implementation through an injected callback.
 
 ## M1: segment ingest and loudness analysis
 
@@ -143,4 +163,6 @@ and peak memory.
 ## Acceptance
 
 All behavior tests pass, the unmodified baseline fails them, and the
-performance bounds above hold. Only standard library code is allowed.
+performance bounds above hold. The live integration checks pass
+against real Postgres, Redis and HTTP services in the compose verify
+run. Only the standard library plus pg8000 and redis are allowed.

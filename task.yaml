@@ -10,9 +10,14 @@ environment:
   compose: docker-compose.yml
   workspace: workspace
   python: "3.12"
-  dependencies: []
+  dependencies:
+    - pg8000==1.31.2
+    - redis==5.2.1
   services:
-    - postgres:16-alpine
+    - postgres:16.4-alpine
+    - redis:7.2-alpine
+    - api
+version: 3.0.0
 timeouts:
   solve_seconds: 14400
   verify_seconds: 1800

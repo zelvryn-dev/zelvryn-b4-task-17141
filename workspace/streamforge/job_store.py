@@ -21,7 +21,7 @@ class JobStore:
     """SQLite backed store for jobs and checkpoint done sets."""
 
     def __init__(self, path=":memory:"):
-        self._conn = sqlite3.connect(path)
+        self._conn = sqlite3.connect(path, check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
         self._conn.executescript(SQLITE_DDL)
         self._conn.commit()

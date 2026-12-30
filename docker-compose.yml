@@ -1,34 +1,108 @@
 services:
   db:
-    image: postgres:16-alpine
+    image: postgres:16.4-alpine
     environment:
       POSTGRES_DB: streamforge
       POSTGRES_USER: streamforge
-      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_PASSWORD: streamforge-local
     volumes:
       - db-data:/var/lib/postgresql/data
       - ./db/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - backend
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U streamforge -d streamforge"]
       interval: 2s
       timeout: 2s
       retries: 15
+  cache:
+    image: redis:7.2-alpine
+    command: ["redis-server", "--appendonly", "no"]
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+  api:
+    build: .
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: streamforge
+      PGUSER: streamforge
+      PGPASSWORD: streamforge-local
+      REDIS_HOST: cache
+      REDIS_PORT: "6379"
+      API_HOST: 0.0.0.0
+      API_PORT: "8080"
+    expose:
+      - "8080"
+    networks:
+      - backend
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+    command: ["python3", "-m", "streamforge", "serve"]
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)"]
+      interval: 3s
+      timeout: 4s
+      retries: 15
+      start_period: 5s
   solve:
     build: .
     working_dir: /workspace
     environment:
-      DATABASE_URL: postgres://streamforge@db:5432/streamforge
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: streamforge
+      PGUSER: streamforge
+      PGPASSWORD: streamforge-local
+      REDIS_HOST: cache
+      REDIS_PORT: "6379"
+    volumes:
+      - ./workspace:/workspace
+    networks:
+      - backend
     depends_on:
       db:
         condition: service_healthy
-    volumes:
-      - ./workspace:/workspace
+      cache:
+        condition: service_healthy
     command: ["python3", "-m", "streamforge", "17141"]
   verify:
-    image: python:3.12.7-slim-bookworm
+    build: .
     working_dir: /repo
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: streamforge
+      PGUSER: streamforge
+      PGPASSWORD: streamforge-local
+      REDIS_HOST: cache
+      REDIS_PORT: "6379"
+      API_BASE_URL: http://api:8080
+      REQUIRE_LIVE_INFRA: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
     volumes:
       - .:/repo
-    command: ["sh", "audit/verify_all.sh"]
+    networks:
+      - backend
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    command: ["python3", "-B", "-m", "unittest", "discover", "-s", "tests", "-v"]
 volumes:
   db-data:
+networks:
+  backend:
+    driver: bridge
+    internal: true

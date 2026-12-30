@@ -1,9 +1,10 @@
+diff --git a/workspace/streamforge/core.py b/workspace/streamforge/core.py
+index 06e09f4..04abd7c 100644
 --- a/workspace/streamforge/core.py
 +++ b/workspace/streamforge/core.py
-@@ -1,56 +1,312 @@
+@@ -1,64 +1,321 @@
 -"""StreamForge facade: public API wiring over the service modules.
-+"""StreamForge alternative implementation, self contained in core.
- 
+-
 -Bottleneck profile first: sample analysis is the hot path, bounded to
 -O(chunk_size) memory with a 4 MiB traced cap at 1,000,000 samples and
 -a 300,000 sample throughput floor far inside 10 seconds. Planning
@@ -15,6 +16,8 @@
 -subtitle_track (drift and keyframes), abr_ladder (renditions),
 -job_store (migration, resume, persistence), transcode_dag,
 -quota_scheduler, webhook_notifier and http_control_api.
++"""StreamForge alternative implementation, self contained in core.
++
 +Strategy differs from the reference on purpose: Welford online
 +statistics instead of raw power sums, exact rational arithmetic for
 +the caption drift fit, a fixed ratio table for ladder bitrates,
@@ -24,30 +27,38 @@
 +every milestone contract below is implemented here directly.
 +Memory stays O(chunk_size) and all inputs derive from integer seeds.
  """
--from .abr_ladder import plan_bitrate_ladder, plan_contact_sheet
 +import hashlib
 +import itertools
+ import os
+ import threading
 +import json
 +import math
 +import random
 +from fractions import Fraction
-+
+ 
+-from .abr_ladder import plan_bitrate_ladder, plan_contact_sheet
++from .abr_ladder import estimate_bandwidth_kbps
+ from .cache_store import cache_health, open_cache
  from .config import load_settings
  from .http_control_api import handle_request
--from .job_store import JobStore, migrate_manifest, reprocess
+ from .http_service import (build_dispatch, health_payload, make_server,
+                            probe_http)
+-from .job_store import migrate_manifest, reprocess
 -from .media_models import regression_guard
++from .media_models import canonical_json
+ from .pg_store import open_store, postgres_health
++from .probe_parser import loudness_windows, parse_probe
+ from .sql_schema import migration_names, schema_tables
 -from .probe_parser import analyze_stream, parse_probe, synthetic_samples
-+from .job_store import JobStore
-+from .probe_parser import parse_probe
  from .quota_scheduler import QuotaScheduler, plan_upload_resume
  from .seed_data import (seed_captions, seed_frames, seed_manifest_v2,
                          seed_probe_payload, seed_segments)
 -from .segment_packager import (normalize_segments, render_master_playlist,
--                               render_media_playlist)
++from .segment_packager import (playlist_stats, render_master_playlist,
+                                render_media_playlist)
 -from .subtitle_track import (build_keyframe_index, correct_caption_drift,
 -                             render_webvtt)
-+from .segment_packager import render_master_playlist, render_media_playlist
-+from .subtitle_track import render_webvtt
++from .subtitle_track import parse_webvtt, render_webvtt
  from .transcode_dag import build_transcode_dag, watermark_filter
  from .webhook_notifier import DeliveryLog, build_payload, sign_payload
  
@@ -63,10 +74,8 @@
 +          1080: Fraction(28, 100), 720: Fraction(16, 100),
 +          480: Fraction(9, 100), 360: Fraction(6, 100),
 +          240: Fraction(4, 100)}
- 
- 
--def run_pipeline(seed=17141):
--    """Run every milestone stage over seeded data, deterministically.
++
++
 +def analyze_stream(samples, chunk_size=1024, sample_rate=48000):
 +    if chunk_size <= 0 or sample_rate <= 0:
 +        raise ValueError("chunk_size and sample_rate must be positive")
@@ -251,14 +260,7 @@
 +
 +def _canonical(value):
 +    return json.dumps(value, sort_keys=True, separators=(",", ":"))
- 
--    Returns the summary dict the CLI prints: loudness stats, segment
--    normalization, corrected captions, keyframes, ladder, contact
--    sheet, migrated manifest, two reprocess passes, the regression
--    guard verdict, plus the service extras (probe summary, playlists,
--    WebVTT, transcode graph, quota snapshot, upload resume plan, job
--    store counts and the signed webhook payload).
--    """
++
 +
 +def _digest(value):
 +    return hashlib.sha256(_canonical(value).encode("utf-8")).hexdigest()
@@ -338,9 +340,18 @@
 +                "delta": current[metric] - base})
 +    regressions.sort(key=lambda r: r["metric"])
 +    return {"passed": not regressions, "regressions": regressions}
-+
-+
-+def run_pipeline(seed=17141):
+ 
+ 
+ def run_pipeline(seed=17141):
+-    """Run every milestone stage over seeded data, deterministically.
+-
+-    Returns the summary dict the CLI prints: loudness stats, segment
+-    normalization, corrected captions, keyframes, ladder, contact
+-    sheet, migrated manifest, two reprocess passes, the regression
+-    guard verdict, plus the service extras (probe summary, playlists,
+-    WebVTT, transcode graph, quota snapshot, upload resume plan, job
+-    store counts and the signed webhook payload).
+-    """
      settings = load_settings({})
 -    stats = analyze_stream(
 -        synthetic_samples(seed, 48000),
@@ -352,7 +363,7 @@
      probe = parse_probe(seed_probe_payload())
      segments = normalize_segments(seed_segments())
      raw_captions, anchors = seed_captions()
-@@ -60,15 +316,12 @@
+@@ -68,15 +325,12 @@ def run_pipeline(seed=17141):
          scene_threshold=settings["scene_threshold"])
      ladder = plan_bitrate_ladder(1920, 1080, 8000, budget_kbps=6000)
      contact_sheet = plan_contact_sheet(9000, 9)
@@ -372,27 +383,31 @@
      dag = build_transcode_dag(ladder, len(segments["segments"]),
                                watermark_text="streamforge")
      scheduler = QuotaScheduler({"seed-tenant": 1},
-@@ -77,10 +330,9 @@
+@@ -85,14 +339,13 @@ def run_pipeline(seed=17141):
      scheduler.submit("job-seed-17142", "seed-tenant")
      promoted = scheduler.complete("job-seed-17141")
      upload = plan_upload_resume(1048576, 262144, [0, 1, 3])
 -
-     store = JobStore()
+     env = dict(os.environ)
+     store = open_store(env)
+     cache = open_cache(env)
+     server = None
      try:
--        status, created = handle_request(
-+        status, _created = handle_request(
-             "POST", "/jobs",
-             {"id": "job-seed-17141", "tenant": "seed-tenant",
-              "title": manifest["title"], "manifest": manifest}, store)
-@@ -92,7 +344,6 @@
-         done = store.done_set("job-seed-17141")
-     finally:
-         store.close()
+         if store.get_job("job-seed-17141") is None:
+-            status, created = handle_request(
++            status, _created = handle_request(
+                 "POST", "/jobs",
+                 {"id": "job-seed-17141", "tenant": "seed-tenant",
+                  "title": manifest["title"], "manifest": manifest}, store)
+@@ -127,7 +380,6 @@ def run_pipeline(seed=17141):
+             cache.close()
+         finally:
+             store.close()
 -
      payload = build_payload(
          "job.packaged", "job-seed-17141", "seed-tenant",
          detail={"checksum": manifest["checksum"],
-@@ -101,26 +352,16 @@
+@@ -136,26 +388,16 @@ def run_pipeline(seed=17141):
      signature = sign_payload(payload, "seed-%d" % int(seed))
      log = DeliveryLog()
      log.record(payload, signature, 200)
@@ -427,3 +442,23 @@
          "webvtt": render_webvtt(captions),
          "watermark": watermark_filter("streamforge"),
          "dag": dag.to_dict(),
+@@ -166,10 +408,18 @@ def run_pipeline(seed=17141):
+         "job_store": {"counts": store_counts, "done": done},
+         "schema": {"tables": schema_tables(),
+                    "migrations": migration_names()},
++        "extras": {"bandwidth_kbps": estimate_bandwidth_kbps(ladder),
++                   "playlist": playlist_stats(video_segments),
++                   "caption_round_trip": len(parse_webvtt(
++                       render_webvtt(captions))),
++                   "loudness_windows": len(loudness_windows(
++                       [0.25, -0.25, 0.5, -0.5], window=2)),
++                   "manifest_canonical_bytes": len(
++                       canonical_json(manifest))},
+         "http_service": {"health_status": http_health_status,
+                          "health": http_health,
+                          "job_status": http_job_status,
+-                         "job_done": http_job.get("job", {}).get("done", http_job)},
++                         "job_done": http_job.get("job", {}).get("done", [])},
+         "webhook": {"payload": payload, "signature": signature,
+                     "delivery": log.summary()},
+     }

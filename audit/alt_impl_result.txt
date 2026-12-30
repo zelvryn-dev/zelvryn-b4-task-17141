@@ -1,11 +1,8 @@
 variant=alt_impl
-command=python3 -m unittest discover -s tests
+command=python3 -B -m unittest discover -s tests
 seed=17141
 exit_code=0
-elapsed_s=7.483
+elapsed_s=10.207
 
-....................................................................................
-----------------------------------------------------------------------
-Ran 84 tests in 7.306s
-
-OK
+Ran 94 tests in 10.016s
+OK (skipped=4)

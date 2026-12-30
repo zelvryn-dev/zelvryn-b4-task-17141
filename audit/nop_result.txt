@@ -1,11 +1,8 @@
 variant=nop
-command=python3 -m unittest discover -s tests
+command=python3 -B -m unittest discover -s tests
 seed=17141
 exit_code=1
-elapsed_s=3.658
+elapsed_s=6.699
 
-
-----------------------------------------------------------------------
-Ran 84 tests in 3.467s
-
-FAILED (failures=38, errors=1)
+Ran 94 tests in 6.503s
+FAILED (failures=38, errors=1, skipped=4)

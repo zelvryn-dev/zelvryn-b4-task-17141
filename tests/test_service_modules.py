@@ -1,9 +1,15 @@
 import pathlib
 import sys
+import threading
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "workspace"))
 
+from streamforge.cache_store import (MemoryCache, cache_health,
+                                     cache_job_summary, open_cache)
+from streamforge.http_service import (build_dispatch, health_payload,
+                                      make_server, probe_http)
+from streamforge.pg_store import open_store, pg_settings, postgres_health
 from streamforge.abr_ladder import estimate_bandwidth_kbps, rendition_name
 from streamforge.config import load_settings
 from streamforge.http_control_api import handle_request
@@ -227,6 +233,84 @@ class ModelAndConfigTests(unittest.TestCase):
         self.assertTrue(settings["database_url"].startswith("postgres://"))
         with self.assertRaises(ValueError):
             load_settings({"STREAMFORGE_CHUNK_SIZE": "0"})
+
+class CacheAndHttpServiceTests(unittest.TestCase):
+    def test_memory_cache_ttl_and_sets(self):
+        now = [100.0]
+        cache = MemoryCache(clock=lambda: now[0])
+        try:
+            self.assertTrue(cache.ping())
+            cache.setex("k", 10, "v")
+            self.assertEqual(cache.get("k"), "v")
+            self.assertEqual(cache.ttl("k"), 10)
+            now[0] = 111.0
+            self.assertIsNone(cache.get("k"))
+            self.assertEqual(cache.sadd("done", "v2", "v1"), 2)
+            self.assertEqual(cache.smembers("done"), ["v1", "v2"])
+            self.assertEqual(cache.delete("done"), 1)
+        finally:
+            cache.close()
+
+    def test_cache_job_summary_readback(self):
+        cache = open_cache({})
+        try:
+            job = {"id": "j9", "tenant": "acme", "title": "demo",
+                   "state": "queued"}
+            summary = cache_job_summary(cache, job, ["v1"])
+            self.assertEqual(summary["done"], ["v1"])
+            self.assertEqual(cache.smembers("streamforge:done:j9"),
+                             ["v1"])
+        finally:
+            cache.close()
+
+    def test_unconfigured_health_probes(self):
+        self.assertEqual(postgres_health({}),
+                         {"configured": False, "ok": False})
+        self.assertEqual(cache_health({}),
+                         {"configured": False, "ok": False})
+        settings = pg_settings({"PGHOST": "db", "PGPORT": "5433"})
+        self.assertEqual(settings["host"], "db")
+        self.assertEqual(settings["port"], 5433)
+        self.assertEqual(pg_settings({})["port"], 5432)
+
+    def test_real_http_round_trip_over_tcp(self):
+        store = open_store({})
+        cache = open_cache({})
+        dispatch = build_dispatch(
+            store, cache,
+            pipeline_fn=lambda seed: {
+                "seed": seed, "stats": {"count": 3},
+                "manifest": {"checksum": "x" * 64, "segments": [1]},
+                "guard": {"passed": True}})
+        server = make_server(
+            "127.0.0.1", 0, dispatch,
+            health_fn=lambda: health_payload(
+                store, lambda: postgres_health({}),
+                lambda: cache_health({})))
+        thread = threading.Thread(target=server.serve_forever,
+                                  daemon=True)
+        thread.start()
+        try:
+            base = "http://127.0.0.1:%d" % server.server_address[1]
+            status, payload = probe_http(base, "/health")
+            self.assertEqual(status, 200)
+            self.assertEqual(payload["status"], "ok")
+            status, payload = probe_http(base, "/jobs", {
+                "id": "j-http", "tenant": "acme", "title": "demo"})
+            self.assertEqual(status, 201)
+            self.assertEqual(payload["cached"]["id"], "j-http")
+            status, payload = probe_http(base, "/pipeline",
+                                         {"seed": 17141})
+            self.assertEqual(status, 200)
+            self.assertEqual(payload["stats"]["count"], 3)
+        finally:
+            server.shutdown()
+            thread.join(timeout=5)
+            server.server_close()
+            try:
+                cache.close()
+            finally:
+                store.close()
 
 
 if __name__ == "__main__":

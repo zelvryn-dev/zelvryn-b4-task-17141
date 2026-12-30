@@ -2,10 +2,13 @@
 
 ## Bottleneck note
 
-This package is pure Python standard library code, so the dependency
-surface is zero and the memory and latency budgets in instruction.md
-depend only on the interpreter. The compose database is an external
-service image, never linked into the workspace code.
+This package is Python standard library code plus two pinned
+permissive drivers in requirements.lock: pg8000 1.31.2 under
+BSD-3-Clause and redis 5.2.1 under MIT. Their transitive dependencies
+are scramp, asn1crypto, python-dateutil and tzdata, all permissive.
+No component carries a copyleft license. The memory and latency
+budgets in instruction.md depend on the interpreter and single round
+trip driver calls.
 
 ## Provenance
 
@@ -26,12 +29,18 @@ the same invented fixtures.
 | Test suite and audit scripts | Original, this repository | MIT |
 | Python standard library | Python Software Foundation | PSF-2.0 |
 | Python base image python:3.12.7-slim-bookworm | Docker official image | PSF-2.0 and MIT style component licenses |
-| Postgres image postgres:16-alpine | Docker official image | PostgreSQL License |
+| Postgres image postgres:16.4-alpine | Docker official image | PostgreSQL License |
+| Redis image redis:7.2-alpine | Docker official image | BSD-3-Clause |
+| pg8000 1.31.2 | requirements.lock direct | BSD-3-Clause |
+| redis 5.2.1 | requirements.lock direct | MIT |
+| scramp 1.5.0 | transitive via pg8000 | BSD-3-Clause |
+| asn1crypto 1.5.1 | transitive via scramp | MIT |
+| python-dateutil 4.0.0 | transitive via pg8000 | Apache-2.0 OR BSD-3-Clause |
+| tzdata 2026.6 | transitive via python-dateutil | Apache-2.0 |
 
-There are no pip dependencies. Nothing in the dependency set carries
-a copyleft license. The Postgres driver path is the standard library
-SQLite adapter offline and the wire protocol in compose, so no
-copyleft client library is required anywhere.
+Nothing in the dependency set carries a copyleft license. The full
+machine readable inventory is audit/spdx_inventory.json, regenerated
+by audit/scan_compliance.py.
 
 ## Grant
 

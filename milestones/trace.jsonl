@@ -1,4 +1,0 @@
-{"timestamp": "2026-12-30T05:11:33.473816Z", "step": "checkpoint_replay", "milestone_id": "M1", "wait_ms": 210, "passed": true, "summary": "Ran 18 tests in 0.010s", "input_tokens": 0, "output_tokens": 0, "note": "offline sandbox replay"}
-{"timestamp": "2026-12-30T05:11:33.596549Z", "step": "checkpoint_replay", "milestone_id": "M2", "wait_ms": 123, "passed": true, "summary": "Ran 13 tests in 0.001s", "input_tokens": 0, "output_tokens": 0, "note": "offline sandbox replay"}
-{"timestamp": "2026-12-30T05:11:33.721566Z", "step": "checkpoint_replay", "milestone_id": "M3", "wait_ms": 125, "passed": true, "summary": "Ran 11 tests in 0.001s", "input_tokens": 0, "output_tokens": 0, "note": "offline sandbox replay"}
-{"timestamp": "2026-12-30T05:11:34.005910Z", "step": "checkpoint_replay", "milestone_id": "M4", "wait_ms": 284, "passed": true, "summary": "Ran 16 tests in 0.153s", "input_tokens": 0, "output_tokens": 0, "note": "offline sandbox replay"}

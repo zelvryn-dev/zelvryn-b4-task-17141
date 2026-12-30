@@ -26,17 +26,22 @@ was executed, not just described.
 4. audit/run_mutants.py executes semantic mutants of the reference
    against the milestone modules. The detection rate in
    audit/mutation_report.json shows the tests actually pin behavior.
-5. audit/run_model_trial.py records that the baseline and a naive
-   single fix both fail the full suite in isolated sandbox copies.
+5. tests/test_live_integration.py talks to real Postgres, Redis and
+   the HTTP API with native clients whenever live infrastructure is
+   configured, so persistence and caching cannot be faked in process.
 6. tests/test_service_modules.py pins the correct service modules
    (graph, quota, webhook, control router, job store, schema,
-   playlists, WebVTT) so a solver cannot gut them to pass.
+   playlists, WebVTT, cache, HTTP service) so a solver cannot gut
+   them to pass. The import allowlist in tests/test_anti_cheat.py
+   permits the full standard library plus pg8000, redis and the
+   application package, and bans grading path references.
 
 ## Isolation
 
 The solve service in docker-compose.yml mounts only the workspace
-and talks to the Postgres db service over the compose network. Tests,
-solution, checkpoints and audit material are not visible to a solver
-container, and the Dockerfile copies only workspace code plus
+and talks to the Postgres and Redis services over the internal
+compose network. Tests, solution, checkpoints and audit material are
+not visible to a solver container, and the Dockerfile copies only
+requirements.lock, workspace code, db/init, fixtures and
 instruction.md. The verify service mounts the whole repository and
-runs audit/verify_all.sh.
+runs the full suite including live integration checks.

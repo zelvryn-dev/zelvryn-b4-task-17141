@@ -1,5 +1,5 @@
 external_dependencies=0
-pip_dependencies=0
+pip_dependencies=6
 copyleft_dependencies=0
 key_pattern_hits=0
 synthetic_data_only=true

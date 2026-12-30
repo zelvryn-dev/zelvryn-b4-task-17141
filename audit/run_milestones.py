@@ -1,6 +1,5 @@
 """Checkpoint replay: apply the reference in a clean copy and run
-each milestone test module, recording real durations. Also writes the
-trace log when MILESTONE_TRACE is set to a path.
+each milestone test module, recording real durations.
 """
 import datetime
 import json
@@ -50,20 +49,6 @@ def main():
     out = pathlib.Path(os.environ.get(
         "MILESTONES_REPORT", str(ROOT / "audit" / "milestones_report.json")))
     out.write_text(json.dumps(report, indent=2) + "\n")
-    trace_path = os.environ.get("MILESTONE_TRACE")
-    if trace_path:
-        lines = []
-        for e in entries:
-            lines.append(json.dumps({
-                "timestamp": e["timestamp_utc"].replace("+00:00", "Z"),
-                "step": "checkpoint_replay",
-                "milestone_id": e["milestone"],
-                "wait_ms": int(round(e["elapsed_s"] * 1000)),
-                "passed": e["passed"], "summary": e["summary"],
-                "input_tokens": 0, "output_tokens": 0,
-                "note": "offline sandbox replay",
-            }))
-        pathlib.Path(trace_path).write_text("\n".join(lines) + "\n")
     return 0 if report["all_passed"] else 1
 
 

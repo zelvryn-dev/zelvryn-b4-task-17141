@@ -1,3 +1,0 @@
-{"attempt": "baseline_unmodified", "passed": false, "elapsed_s": 3.809, "summary": "Ran 84 tests in 3.668s", "verdict": "FAILED (failures=38, errors=1)", "timestamp_utc": "2026-12-30T04:56:03.281870+00:00", "environment": "offline sandbox copy, python3 stdlib only"}
-{"attempt": "naive_peak_only_fix", "passed": false, "elapsed_s": 3.697, "summary": "Ran 84 tests in 3.556s", "verdict": "FAILED (failures=37, errors=1)", "timestamp_utc": "2026-12-30T04:56:06.985488+00:00", "environment": "offline sandbox copy, python3 stdlib only"}
-{"attempt": "reference_patch", "passed": true, "elapsed_s": 6.402, "summary": "Ran 84 tests in 6.251s", "verdict": "OK", "timestamp_utc": "2026-12-30T04:56:13.393541+00:00", "environment": "offline sandbox copy, python3 stdlib only"}

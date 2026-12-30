@@ -12,11 +12,19 @@ subtitle_track (drift and keyframes), abr_ladder (renditions),
 job_store (migration, resume, persistence), transcode_dag,
 quota_scheduler, webhook_notifier and http_control_api.
 """
+import os
+import threading
+
 from .abr_ladder import plan_bitrate_ladder, plan_contact_sheet
+from .cache_store import cache_health, open_cache
 from .config import load_settings
 from .http_control_api import handle_request
-from .job_store import JobStore, migrate_manifest, reprocess
+from .http_service import (build_dispatch, health_payload, make_server,
+                           probe_http)
+from .job_store import migrate_manifest, reprocess
 from .media_models import regression_guard
+from .pg_store import open_store, postgres_health
+from .sql_schema import migration_names, schema_tables
 from .probe_parser import analyze_stream, parse_probe, synthetic_samples
 from .quota_scheduler import QuotaScheduler, plan_upload_resume
 from .seed_data import (seed_captions, seed_frames, seed_manifest_v2,
@@ -78,20 +86,47 @@ def run_pipeline(seed=17141):
     promoted = scheduler.complete("job-seed-17141")
     upload = plan_upload_resume(1048576, 262144, [0, 1, 3])
 
-    store = JobStore()
+    env = dict(os.environ)
+    store = open_store(env)
+    cache = open_cache(env)
+    server = None
     try:
-        status, created = handle_request(
-            "POST", "/jobs",
-            {"id": "job-seed-17141", "tenant": "seed-tenant",
-             "title": manifest["title"], "manifest": manifest}, store)
+        if store.get_job("job-seed-17141") is None:
+            status, created = handle_request(
+                "POST", "/jobs",
+                {"id": "job-seed-17141", "tenant": "seed-tenant",
+                 "title": manifest["title"], "manifest": manifest}, store)
+        else:
+            status = 201
         for result in first["results"]:
             store.record_checkpoint("job-seed-17141", result["id"],
                                     result["checksum"])
         health_status, health = handle_request("GET", "/health", {}, store)
         store_counts = store.counts()
         done = store.done_set("job-seed-17141")
+        dispatch = build_dispatch(store, cache, pipeline_fn=run_pipeline)
+        server = make_server(
+            "127.0.0.1", 0, dispatch,
+            health_fn=lambda: health_payload(
+                store, lambda: postgres_health(env),
+                lambda: cache_health(env)))
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            base = "http://127.0.0.1:%d" % server.server_address[1]
+            http_health_status, http_health = probe_http(base, "/health")
+            http_job_status, http_job = probe_http(
+                base, "/jobs/job-seed-17141")
+        finally:
+            server.shutdown()
+            thread.join(timeout=5)
     finally:
-        store.close()
+        if server is not None:
+            server.server_close()
+        try:
+            cache.close()
+        finally:
+            store.close()
 
     payload = build_payload(
         "job.packaged", "job-seed-17141", "seed-tenant",
@@ -129,6 +164,12 @@ def run_pipeline(seed=17141):
         "control_api": {"create_status": status,
                         "health_status": health_status, "health": health},
         "job_store": {"counts": store_counts, "done": done},
+        "schema": {"tables": schema_tables(),
+                   "migrations": migration_names()},
+        "http_service": {"health_status": http_health_status,
+                         "health": http_health,
+                         "job_status": http_job_status,
+                         "job_done": http_job.get("job", {}).get("done", http_job)},
         "webhook": {"payload": payload, "signature": signature,
                     "delivery": log.summary()},
     }

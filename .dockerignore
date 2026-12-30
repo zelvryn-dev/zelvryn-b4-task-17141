@@ -4,6 +4,7 @@ solution/
 checkpoints/
 milestones/
 audit/
-db/
+verification/
+verifier/
 __pycache__/
 *.pyc

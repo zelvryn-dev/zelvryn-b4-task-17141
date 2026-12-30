@@ -83,6 +83,14 @@ MUTANTS = [
      [('if seg["id"] in done_set:', "if False:")]),
     ("guard_tolerance_inflated", "test_m4_maintenance.py",
      [("if abs(delta) > tol:", "if abs(delta) > tol * 100:")]),
+    ("cache_ttl_never_expires", "test_service_modules.py",
+     [("if self._clock() >= expires_at:", "if False:")]),
+    ("cache_sadd_drops_members", "test_service_modules.py",
+     [("bucket.update(str(m) for m in members)", "bucket.update([])")]),
+    ("http_health_status_inverted", "test_service_modules.py",
+     [("return (200 if ok else 503), {", "return (503 if ok else 200), {")]),
+    ("pg_default_port_wrong", "test_service_modules.py",
+     [('int(env.get("PGPORT") or 5432)', 'int(env.get("PGPORT") or 5433)')]),
 ]
 
 
@@ -116,6 +124,10 @@ MODULES = {
     "checksum_ignores_title": "job_store.py",
     "reprocess_skip_removed": "job_store.py",
     "guard_tolerance_inflated": "media_models.py",
+    "cache_ttl_never_expires": "cache_store.py",
+    "cache_sadd_drops_members": "cache_store.py",
+    "http_health_status_inverted": "http_service.py",
+    "pg_default_port_wrong": "pg_store.py",
 }
 
 

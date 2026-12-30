@@ -16,13 +16,49 @@
       "source": "docker official image"
     },
     {
-      "name": "postgres image postgres:16-alpine",
+      "name": "postgres image postgres:16.4-alpine",
       "spdx": "PostgreSQL",
       "source": "docker official image"
+    },
+    {
+      "name": "redis image redis:7.2-alpine",
+      "spdx": "BSD-3-Clause",
+      "source": "docker official image"
+    },
+    {
+      "name": "pg8000 1.31.2",
+      "spdx": "BSD-3-Clause",
+      "source": "requirements.lock direct dependency"
+    },
+    {
+      "name": "redis 5.2.1",
+      "spdx": "MIT",
+      "source": "requirements.lock direct dependency"
+    },
+    {
+      "name": "scramp 1.5.0",
+      "spdx": "BSD-3-Clause",
+      "source": "requirements.lock transitive via pg8000"
+    },
+    {
+      "name": "asn1crypto 1.5.1",
+      "spdx": "MIT",
+      "source": "requirements.lock transitive via scramp"
+    },
+    {
+      "name": "python-dateutil 4.0.0",
+      "spdx": "Apache-2.0 OR BSD-3-Clause",
+      "source": "requirements.lock transitive via pg8000"
+    },
+    {
+      "name": "tzdata 2026.6",
+      "spdx": "Apache-2.0",
+      "source": "requirements.lock transitive via python-dateutil"
     }
   ],
   "imports_found": [
     "_common",
+    "argparse",
     "ast",
     "collections",
     "copy",
@@ -35,19 +71,31 @@
     "math",
     "os",
     "pathlib",
+    "pg8000",
     "random",
     "re",
+    "redis",
     "shutil",
     "sqlite3",
     "streamforge",
     "subprocess",
     "sys",
     "tempfile",
+    "threading",
     "time",
     "tracemalloc",
-    "unittest"
+    "unittest",
+    "urllib",
+    "uuid"
   ],
   "external_dependencies": [],
-  "pip_dependencies": [],
+  "pip_dependencies": [
+    "asn1crypto==1.5.1",
+    "pg8000==1.31.2",
+    "python-dateutil==4.0.0",
+    "redis==5.2.1",
+    "scramp==1.5.0",
+    "tzdata==2026.6"
+  ],
   "copyleft_dependencies": []
 }

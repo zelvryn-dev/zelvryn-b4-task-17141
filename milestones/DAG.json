@@ -11,7 +11,8 @@
         "workspace/streamforge/segment_packager.py"
       ],
       "latency_budget": "300000 samples under 10 s",
-      "memory_cap": "peak traced allocation under 4 MiB at 1000000 samples"
+      "memory_cap": "peak traced allocation under 4 MiB at 1000000 samples",
+      "checkpoint": "checkpoints/m1"
     },
     {
       "id": "M2",
@@ -25,7 +26,8 @@
         "workspace/streamforge/subtitle_track.py"
       ],
       "latency_budget": "linear in captions and frames",
-      "memory_cap": "O(captions plus frames)"
+      "memory_cap": "O(captions plus frames)",
+      "checkpoint": "checkpoints/m2"
     },
     {
       "id": "M3",
@@ -40,7 +42,8 @@
         "workspace/streamforge/abr_ladder.py"
       ],
       "latency_budget": "2000 ladder plans under 5 s",
-      "memory_cap": "O(rungs plus thumbnails)"
+      "memory_cap": "O(rungs plus thumbnails)",
+      "checkpoint": "checkpoints/m3"
     },
     {
       "id": "M4",
@@ -58,7 +61,8 @@
         "workspace/streamforge/core.py"
       ],
       "latency_budget": "linear in manifest segments",
-      "memory_cap": "O(segments)"
+      "memory_cap": "O(segments)",
+      "checkpoint": "checkpoints/m4"
     }
   ],
   "edges": [

@@ -1,3 +1,4 @@
+import ast
 import math
 import pathlib
 import sys
@@ -39,6 +40,39 @@ class AntiCheatTests(unittest.TestCase):
                                   "segments": []})
             sums.add(m["checksum"])
         self.assertEqual(len(sums), 5)
+
+    def test_workspace_imports_within_allowlist(self):
+        banned = {"ctypes", "subprocess"}
+        allowed = sys.stdlib_module_names - banned | {
+            "pg8000", "redis", "streamforge"}
+        root = pathlib.Path(__file__).resolve().parents[1] / "workspace"
+        offenders = []
+        for path in sorted(root.rglob("*.py")):
+            tree = ast.parse(path.read_text())
+            for node in ast.walk(tree):
+                names = []
+                if isinstance(node, ast.Import):
+                    names = [a.name.split(".")[0] for a in node.names]
+                elif isinstance(node, ast.ImportFrom) and node.level == 0 \
+                        and node.module:
+                    names = [node.module.split(".")[0]]
+                for name in names:
+                    if name not in allowed:
+                        offenders.append(path.name + ":" + name)
+        self.assertEqual(offenders, [])
+
+    def test_workspace_never_references_grading_paths(self):
+        fragments = ["solu" + "tion/", "tes" + "ts/", "aud" + "it/",
+                     "check" + "points/", "verif" + "ier/",
+                     "verifica" + "tion/"]
+        root = pathlib.Path(__file__).resolve().parents[1] / "workspace"
+        hits = []
+        for path in sorted(root.rglob("*.py")):
+            text = path.read_text()
+            for fragment in fragments:
+                if fragment in text:
+                    hits.append(path.name + ":" + fragment)
+        self.assertEqual(hits, [])
 
 
 if __name__ == "__main__":

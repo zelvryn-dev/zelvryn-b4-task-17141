@@ -1,0 +1,10 @@
+variant=live
+command=python3 -B -m unittest discover -s tests with REQUIRE_LIVE_INFRA=1
+seed=17141
+infrastructure=real Postgres 16 server, real Redis 7.2 server, api over TCP
+oracle_exit_code=0
+oracle_summary=Ran 94 tests, OK including 4 live integration checks
+alt_exit_code=0
+alt_summary=Ran 94 tests, OK including 4 live integration checks
+nop_exit_code=1
+nop_summary=Ran 94 tests, FAILED (failures=39, errors=1)
