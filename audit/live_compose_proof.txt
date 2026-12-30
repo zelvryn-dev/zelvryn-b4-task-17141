@@ -1,0 +1,61 @@
+# Live Docker Verification Proof (#17141 V3.0.0)
+
+- Static AST Reachability: {'pkg': 'streamforge', 'entries': ['cache_store', 'core', 'http_service', 'pg_store'], 'total_modules': 17, 'reachable_count': 17, 'orphans': []}
+- Exact Duplicate Code/SQL Files: 0
+- Compose Services: ['db', 'cache', 'api', 'solve', 'verify'] (valid=True, drivers_match=True)
+- Patch Divergence (`reference.patch` vs `alt_impl.patch`): SequenceMatcher = 0.074
+- Solve Container Isolation: True
+
+## NOP (Untouched Starter)
+- runner: live_docker_compose
+- verify_rc: 1
+- tail:
+alyzer_memory_is_bounded (test_perf_bounds.PerfBoundTests.test_analyzer_memory_is_bounded)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/repo/tests/test_perf_bounds.py", line 24, in test_analyzer_memory_is_bounded
+    self.assertLess(peak, 4 * 1024 * 1024)
+AssertionError: 32512624 not less than 4194304
+
+----------------------------------------------------------------------
+Ran 94 tests in 14.977s
+
+FAILED (failures=39, errors=1)
+
+## Oracle Reference Solution
+- runner: live_docker_compose
+- verify_rc: 0
+- live_pg_proof:
+4
+6
+- live_redis_proof:
+2
+total_commands_processed:77
+keyspace_hits:5
+keyspace_misses:0
+- tail:
+_plan) ... ok
+test_ddl_covers_tables (test_service_modules.SchemaTests.test_ddl_covers_tables) ... ok
+test_backoff_grows_and_caps (test_service_modules.WebhookTests.test_backoff_grows_and_caps) ... ok
+test_payload_event_id_deterministic (test_service_modules.WebhookTests.test_payload_event_id_deterministic) ... ok
+test_sign_and_verify (test_service_modules.WebhookTests.test_sign_and_verify) ... ok
+
+----------------------------------------------------------------------
+Ran 94 tests in 23.149s
+
+OK
+
+## Alternative Independent Solution
+- runner: live_docker_compose
+- verify_rc: 0
+- tail:
+_plan) ... ok
+test_ddl_covers_tables (test_service_modules.SchemaTests.test_ddl_covers_tables) ... ok
+test_backoff_grows_and_caps (test_service_modules.WebhookTests.test_backoff_grows_and_caps) ... ok
+test_payload_event_id_deterministic (test_service_modules.WebhookTests.test_payload_event_id_deterministic) ... ok
+test_sign_and_verify (test_service_modules.WebhookTests.test_sign_and_verify) ... ok
+
+----------------------------------------------------------------------
+Ran 94 tests in 25.258s
+
+OK

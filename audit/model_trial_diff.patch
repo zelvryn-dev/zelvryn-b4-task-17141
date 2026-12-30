@@ -1,0 +1,315 @@
+diff --git a/workspace/streamforge/abr_ladder.py b/workspace/streamforge/abr_ladder.py
+index 8307ece..92d7fa5 100644
+--- a/workspace/streamforge/abr_ladder.py
++++ b/workspace/streamforge/abr_ladder.py
+@@ -1,56 +1,67 @@
+-"""Adaptive bitrate ladder and contact sheet planning.
++"""Deterministic adaptive bitrate ladder and contact sheet planning."""
++from math import isqrt
+ 
+-Planning is on the request path when a title is published, so both
+-planners are allocation light: O(rungs) for the ladder and O(count)
+-for the contact sheet. Two thousand ladder plans must finish inside
+-5 seconds, which leaves ample headroom over the measured cost.
+-"""
+-import math
+ 
+ STANDARD_HEIGHTS = (2160, 1440, 1080, 720, 480, 360, 240)
+ MIN_BITRATE_KBPS = 50
+ 
+ 
+-def rendition_name(rung):
+-    """Stable variant name for one ladder rung."""
+-    return "%dp-%dk" % (int(rung["height"]), int(rung["bitrate_kbps"]))
++def plan_bitrate_ladder(width, height, source_bitrate_kbps,
++                        budget_kbps=None):
++    """Return descending renditions within the source and bitrate limits."""
++    if width <= 0 or height <= 0:
++        raise ValueError("source dimensions must be positive")
++    top_bitrate = source_bitrate_kbps
++    if budget_kbps is not None:
++        top_bitrate = min(top_bitrate, budget_kbps)
++    top_bitrate = int(top_bitrate)
++    if top_bitrate < MIN_BITRATE_KBPS:
++        raise ValueError("available bitrate must be at least 50 kbps")
+ 
++    heights = [h for h in STANDARD_HEIGHTS if h <= height] or [height]
++    # Each additional integer bitrate needs at least one kbps of headroom.
++    heights = heights[:top_bitrate - MIN_BITRATE_KBPS + 1]
++    top_height = heights[0]
++    ladder = []
++    previous = top_bitrate + 1
++    for index, rung_height in enumerate(heights):
++        rung_width = max(2, 2 * round(width * rung_height / (2 * height)))
++        target = round(top_bitrate * (rung_height / top_height) ** 2)
++        remaining = len(heights) - index - 1
++        floor = MIN_BITRATE_KBPS + remaining
++        bitrate = max(floor, min(previous - 1, target))
++        ladder.append({"width": rung_width, "height": rung_height,
++                       "bitrate_kbps": bitrate})
++        previous = bitrate
++    return ladder
+ 
+-def estimate_bandwidth_kbps(ladder, audio_bitrate_kbps=128):
+-    """Peak combined bandwidth across the ladder, in kbps."""
+-    if not ladder:
+-        return 0
+-    return max(int(r["bitrate_kbps"]) for r in ladder) + int(audio_bitrate_kbps)
+ 
+-
+-def ladder_storage_estimate(ladder, duration_ms):
+-    """Bytes to store every rung of a title of the given duration."""
++def plan_contact_sheet(duration_ms, count, thumb_width=320,
++                       thumb_height=180):
++    """Plan evenly spaced thumbnails and their rectangular sheet layout."""
+     if duration_ms < 0:
+-        raise ValueError("duration_ms must be non negative")
+-    total_kbps = sum(int(r["bitrate_kbps"]) for r in ladder)
+-    return total_kbps * 1000 * int(duration_ms) // 8000
+-
+-
+-def bits_per_pixel(rung, fps=30):
+-    """Quality density of a rung, used to sanity check ladder steps."""
+-    pixels = int(rung["width"]) * int(rung["height"])
+-    if pixels <= 0 or fps <= 0:
+-        raise ValueError("rung geometry and fps must be positive")
+-    return int(rung["bitrate_kbps"]) * 1000.0 / (pixels * fps)
+-
+-
+-def plan_bitrate_ladder(width, height, source_bitrate_kbps, budget_kbps=None):
+-    """Plan standard height rungs under a bitrate budget."""
+-    return [{"width": int(width), "height": int(height),
+-             "bitrate_kbps": int(source_bitrate_kbps)}]
+-
+-
+-def plan_contact_sheet(duration_ms, count, thumb_width=320, thumb_height=180):
+-    """Plan thumbnail timestamps and grid geometry for a title."""
+-    stamps = [int(duration_ms * i / count) for i in range(count)]
+-    cols = int(math.ceil(math.sqrt(count)))
+-    rows = int(math.ceil(count / cols))
+-    return {"timestamps_ms": stamps, "cols": cols, "rows": rows,
+-            "thumb_width": thumb_width, "thumb_height": thumb_height,
+-            "sheet_width": cols * thumb_width,
+-            "sheet_height": rows * thumb_height}
++        raise ValueError("duration must be non negative")
++    if count <= 0:
++        raise ValueError("thumbnail count must be positive")
++    if thumb_width <= 0 or thumb_height <= 0:
++        raise ValueError("thumbnail dimensions must be positive")
++
++    if count == 1:
++        timestamps = [round(duration_ms / 2)]
++    else:
++        intervals = count - 1
++        timestamps = [
++            round(duration_ms * (intervals + 18 * i) / (20 * intervals))
++            for i in range(count)
++        ]
++    cols = isqrt(count - 1) + 1
++    rows = (count + cols - 1) // cols
++    return {
++        "timestamps_ms": timestamps,
++        "cols": cols,
++        "rows": rows,
++        "thumb_width": thumb_width,
++        "thumb_height": thumb_height,
++        "sheet_width": cols * thumb_width,
++        "sheet_height": rows * thumb_height,
++    }
+diff --git a/workspace/streamforge/probe_parser.py b/workspace/streamforge/probe_parser.py
+index 9853d47..8e2ee2b 100644
+--- a/workspace/streamforge/probe_parser.py
++++ b/workspace/streamforge/probe_parser.py
+@@ -92,35 +92,51 @@ def loudness_windows(samples, window=4800):
+ 
+ 
+ def analyze_stream(samples, chunk_size=1024, sample_rate=48000):
+-    """Loudness statistics over any iterable of samples.
++    """Compute loudness statistics in one pass using constant memory.
+ 
+-    Returns count, peak, rms, mean, zero_crossings, clipped and
+-    duration_s. Empty input returns zeros.
++    Processing individual samples preserves the previous sample across
++    every chunk boundary without allocating intermediate buffers.
+     """
+-    data = list(samples)
+-    if not data:
+-        return {"count": 0, "peak": 0.0, "rms": 0.0, "mean": 0.0,
+-                "zero_crossings": 0, "clipped": 0, "duration_s": 0.0}
++    if chunk_size <= 0:
++        raise ValueError("chunk_size must be positive")
++    if sample_rate <= 0:
++        raise ValueError("sample_rate must be positive")
++
++    count = 0
++    peak = 0.0
++    total = 0.0
++    sum_squares = 0.0
+     crossings = 0
+-    for start in range(0, len(data), chunk_size):
+-        block = data[start:start + chunk_size]
+-        for a, b in zip(block, block[1:]):
+-            if a * b < 0:
+-                crossings += 1
++    clipped = 0
++    previous = 0.0
++
++    for sample in samples:
++        value = float(sample)
++        magnitude = abs(value)
++        count += 1
++        total += value
++        sum_squares += value * value
++        if magnitude > peak:
++            peak = magnitude
++        if magnitude >= CLIP_THRESHOLD:
++            clipped += 1
++        if previous < 0.0 < value or value < 0.0 < previous:
++            crossings += 1
++        previous = value
++
+     return {
+-        "count": len(data),
+-        "peak": max(data),
+-        "rms": sum(abs(x) for x in data) / len(data),
+-        "mean": sum(data) / len(data),
++        "count": count,
++        "peak": peak,
++        "rms": math.sqrt(sum_squares / count) if count else 0.0,
++        "mean": total / count if count else 0.0,
+         "zero_crossings": crossings,
+-        "clipped": sum(1 for x in data if x > 1.0),
+-        "duration_s": len(data) / sample_rate,
++        "clipped": clipped,
++        "duration_s": count / sample_rate,
+     }
+ 
+ 
+ def synthetic_samples(seed, count, amplitude=0.8):
+-    """Deterministic synthetic samples bounded by amplitude."""
+-    def generate():
+-        for i in range(count):
+-            yield amplitude * math.sin(i / 10.0) + random.uniform(-0.05, 0.05)
+-    return generate()
++    """Return a deterministic iterator of amplitude-bounded samples."""
++    rng = random.Random(seed)
++    return (amplitude * (2.0 * rng.random() - 1.0)
++            for _ in range(count))
+diff --git a/workspace/streamforge/segment_packager.py b/workspace/streamforge/segment_packager.py
+index ca33106..490dbeb 100644
+--- a/workspace/streamforge/segment_packager.py
++++ b/workspace/streamforge/segment_packager.py
+@@ -6,6 +6,8 @@ is the single place that turns that mess into the canonical ordering
+ every later stage (packaging, migration, reprocessing) relies on. It
+ runs in O(n log n) and never mutates its input.
+ """
++from math import isfinite
++
+ from .media_models import SEGMENT_KINDS
+ 
+ 
+@@ -62,9 +64,42 @@ def normalize_segments(segments):
+ 
+     Returns segments, gaps and total_duration_ms.
+     """
+-    kept = [dict(s) for s in segments]
+-    kept.sort(key=lambda s: s["start_ms"])
+-    total = 0
+-    if kept:
+-        total = kept[-1]["end_ms"] - kept[0]["start_ms"]
+-    return {"segments": kept, "gaps": [], "total_duration_ms": total}
++    seen = set()
++    kept = []
++    for raw in segments:
++        try:
++            segment_id = raw["id"]
++            if segment_id in seen:
++                continue
++            start = raw["start_ms"]
++            end = raw["end_ms"]
++            kind = raw["kind"]
++            bitrate = raw["bitrate_kbps"]
++            if kind not in SEGMENT_KINDS:
++                raise ValueError("invalid segment kind")
++            if (not isfinite(start) or not isfinite(end)
++                    or start < 0 or end <= start):
++                raise ValueError("invalid segment range")
++            if not isfinite(bitrate) or bitrate <= 0:
++                raise ValueError("invalid segment bitrate")
++        except (KeyError, TypeError, OverflowError) as exc:
++            raise ValueError("invalid segment") from exc
++        seen.add(segment_id)
++        kept.append(dict(raw))
++
++    kept.sort(key=lambda s: (s["start_ms"], s["kind"], s["id"]))
++    gaps = []
++    furthest = {}
++    for segment in kept:
++        kind = segment["kind"]
++        start = segment["start_ms"]
++        end = segment["end_ms"]
++        previous_end = furthest.get(kind)
++        if previous_end is not None and start > previous_end:
++            gaps.append({"kind": kind, "start_ms": previous_end,
++                         "end_ms": start})
++        if previous_end is None or end > previous_end:
++            furthest[kind] = end
++
++    total = max(furthest.values()) - kept[0]["start_ms"] if kept else 0
++    return {"segments": kept, "gaps": gaps, "total_duration_ms": total}
+diff --git a/workspace/streamforge/subtitle_track.py b/workspace/streamforge/subtitle_track.py
+index ca2b304..26229f9 100644
+--- a/workspace/streamforge/subtitle_track.py
++++ b/workspace/streamforge/subtitle_track.py
+@@ -82,9 +82,49 @@ def caption_coverage(captions, duration_ms):
+ 
+ def correct_caption_drift(captions, anchors):
+     """Map captions from the observed clock to the true timeline."""
+-    return [dict(c) for c in captions]
++    count = 0
++    sum_x = sum_y = sum_xx = sum_xy = 0
++    for anchor in anchors:
++        if isinstance(anchor, dict):
++            x, y = anchor["observed_ms"], anchor["true_ms"]
++        else:
++            x, y = anchor
++        count += 1
++        sum_x += x
++        sum_y += y
++        sum_xx += x * x
++        sum_xy += x * y
++
++    slope = 1.0
++    intercept = 0.0
++    if count:
++        denominator = count * sum_xx - sum_x * sum_x
++        if count > 1 and denominator > 0:
++            slope = (count * sum_xy - sum_x * sum_y) / denominator
++            slope = max(0.5, min(2.0, slope))
++        intercept = (sum_y - slope * sum_x) / count
++
++    corrected = []
++    previous_start = 0
++    for caption in captions:
++        start = max(previous_start,
++                    round(slope * caption["start_ms"] + intercept))
++        end = max(start + MIN_CAPTION_MS,
++                  round(slope * caption["end_ms"] + intercept))
++        cue = dict(caption)
++        cue["start_ms"] = start
++        cue["end_ms"] = end
++        corrected.append(cue)
++        previous_start = start
++    return corrected
+ 
+ 
+ def build_keyframe_index(frames, max_interval_ms=2000, scene_threshold=0.8):
+     """Select keyframe presentation timestamps from frame markers."""
+-    return [int(f["pts_ms"]) for f in frames]
++    selected = []
++    for frame in sorted(frames, key=lambda f: int(f["pts_ms"])):
++        pts = int(frame["pts_ms"])
++        if (not selected or frame.get("scene_score", 0.0) >= scene_threshold
++                or pts - selected[-1] >= max_interval_ms):
++            selected.append(pts)
++    return selected
