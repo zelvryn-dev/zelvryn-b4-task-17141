@@ -55,12 +55,13 @@ def main():
         lines = []
         for e in entries:
             lines.append(json.dumps({
-                "timestamp_utc": e["timestamp_utc"],
+                "timestamp": e["timestamp_utc"].replace("+00:00", "Z"),
                 "step": "checkpoint_replay",
-                "milestone": e["milestone"], "duration_s": e["elapsed_s"],
+                "milestone_id": e["milestone"],
+                "wait_ms": int(round(e["elapsed_s"] * 1000)),
                 "passed": e["passed"], "summary": e["summary"],
                 "input_tokens": 0, "output_tokens": 0,
-                "note": "offline sandbox replay, no model tokens consumed",
+                "note": "offline sandbox replay",
             }))
         pathlib.Path(trace_path).write_text("\n".join(lines) + "\n")
     return 0 if report["all_passed"] else 1

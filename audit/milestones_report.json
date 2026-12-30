@@ -5,36 +5,36 @@
       "milestone": "M1",
       "tests": "test_m1_ingest.py",
       "passed": true,
-      "elapsed_s": 0.143,
-      "summary": "Ran 18 tests in 0.009s",
-      "timestamp_utc": "2026-12-30T04:55:50.983921+00:00",
+      "elapsed_s": 0.21,
+      "summary": "Ran 18 tests in 0.010s",
+      "timestamp_utc": "2026-12-30T05:11:33.473816+00:00",
       "checkpoint": "checkpoints/m1"
     },
     {
       "milestone": "M2",
       "tests": "test_m2_timing.py",
       "passed": true,
-      "elapsed_s": 0.155,
+      "elapsed_s": 0.123,
       "summary": "Ran 13 tests in 0.001s",
-      "timestamp_utc": "2026-12-30T04:55:51.138763+00:00",
+      "timestamp_utc": "2026-12-30T05:11:33.596549+00:00",
       "checkpoint": "checkpoints/m2"
     },
     {
       "milestone": "M3",
       "tests": "test_m3_ladder.py",
       "passed": true,
-      "elapsed_s": 0.132,
+      "elapsed_s": 0.125,
       "summary": "Ran 11 tests in 0.001s",
-      "timestamp_utc": "2026-12-30T04:55:51.270905+00:00",
+      "timestamp_utc": "2026-12-30T05:11:33.721566+00:00",
       "checkpoint": "checkpoints/m3"
     },
     {
       "milestone": "M4",
       "tests": "test_m4_maintenance.py",
       "passed": true,
-      "elapsed_s": 0.271,
-      "summary": "Ran 16 tests in 0.146s",
-      "timestamp_utc": "2026-12-30T04:55:51.542340+00:00",
+      "elapsed_s": 0.284,
+      "summary": "Ran 16 tests in 0.153s",
+      "timestamp_utc": "2026-12-30T05:11:34.005910+00:00",
       "checkpoint": "checkpoints/m4"
     }
   ],
