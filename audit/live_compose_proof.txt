@@ -10,17 +10,45 @@
 - runner: live_docker_compose
 - verify_rc: 1
 - tail:
-alyzer_memory_is_bounded (test_perf_bounds.PerfBoundTests.test_analyzer_memory_is_bounded)
-----------------------------------------------------------------------
+---------------------------------------------
 Traceback (most recent call last):
   File "/repo/tests/test_perf_bounds.py", line 24, in test_analyzer_memory_is_bounded
     self.assertLess(peak, 4 * 1024 * 1024)
 AssertionError: 32512624 not less than 4194304
 
 ----------------------------------------------------------------------
-Ran 94 tests in 14.977s
+Ran 94 tests in 23.919s
 
 FAILED (failures=39, errors=1)
+--- STDOUT ---
+orkspace/
+#9 CACHED
+
+#10 [6/8] COPY db/init/ /workspace/db/init/
+#10 CACHED
+
+#11 [7/8] COPY fixtures/ /workspace/fixtures/
+#11 CACHED
+
+#12 [2/8] WORKDIR /workspace
+#12 CACHED
+
+#13 [8/8] COPY instruction.md /workspace/instruction.md
+#13 CACHED
+
+#14 exporting to image
+#14 exporting layers done
+#14 exporting manifest sha256:62ea50fc6ab43fe9e19040c2a78f98f12335d8214ec2c5e5203dd9113e0b7853 0.0s done
+#14 exporting config sha256:f882a49a8b0d6272ad5fbcca038282646b8f23cc1678b86041401a7827f06ce5 0.0s done
+#14 exporting attestation manifest sha256:ac12281467b1afc0922cd607a5b04b0e97ec4dfae953b8e7bf3b63a1f2208be5 0.0s done
+#14 exporting manifest list sha256:3c235fea8fa5c68c4f160751dc83621a6c5076c42fa8180a3c4fb008ef95d1af 0.0s done
+#14 naming to docker.io/library/v3live17141nop-verify:latest
+#14 naming to docker.io/library/v3live17141nop-verify:latest done
+#14 unpacking to docker.io/library/v3live17141nop-verify:latest 0.0s done
+#14 DONE 0.2s
+
+#15 resolving provenance for metadata file
+#15 DONE 0.0s
 
 ## Oracle Reference Solution
 - runner: live_docker_compose
@@ -30,32 +58,82 @@ FAILED (failures=39, errors=1)
 6
 - live_redis_proof:
 2
-total_commands_processed:77
+total_commands_processed:100
 keyspace_hits:5
 keyspace_misses:0
 - tail:
-_plan) ... ok
-test_ddl_covers_tables (test_service_modules.SchemaTests.test_ddl_covers_tables) ... ok
-test_backoff_grows_and_caps (test_service_modules.WebhookTests.test_backoff_grows_and_caps) ... ok
+rows_and_caps (test_service_modules.WebhookTests.test_backoff_grows_and_caps) ... ok
 test_payload_event_id_deterministic (test_service_modules.WebhookTests.test_payload_event_id_deterministic) ... ok
 test_sign_and_verify (test_service_modules.WebhookTests.test_sign_and_verify) ... ok
 
 ----------------------------------------------------------------------
-Ran 94 tests in 23.149s
+Ran 94 tests in 41.103s
 
 OK
+--- STDOUT ---
+
+#10 CACHED
+
+#11 [5/8] COPY workspace/ /workspace/
+#11 CACHED
+
+#12 [6/8] COPY db/init/ /workspace/db/init/
+#12 CACHED
+
+#13 [8/8] COPY instruction.md /workspace/instruction.md
+#13 CACHED
+
+#14 exporting to image
+#14 exporting layers 0.0s done
+#14 exporting manifest sha256:91e8ce2a8026786d8e6668ba732c63becba40e04a1c8ac9b794e828fb627151d 0.0s done
+#14 exporting config sha256:98d36d1b448db2145dfdb21e62e6a03e94e58d6754482061b1ade92d5dd59b69 0.0s done
+#14 exporting attestation manifest sha256:28cb58c320e1fceaa01d5d77cb4e6a3b7d60223956dde8dc37cf0f1c037c9aa0
+#14 exporting attestation manifest sha256:28cb58c320e1fceaa01d5d77cb4e6a3b7d60223956dde8dc37cf0f1c037c9aa0 0.0s done
+#14 exporting manifest list sha256:94f1a75cebe88dac02bb713b079758793628a4171990ff0367e1e08f5b41a18a 0.0s done
+#14 naming to docker.io/library/v3live17141oracle-verify:latest done
+#14 unpacking to docker.io/library/v3live17141oracle-verify:latest 0.0s done
+#14 DONE 0.3s
+
+#15 resolving provenance for metadata file
+#15 DONE 0.0s
 
 ## Alternative Independent Solution
 - runner: live_docker_compose
 - verify_rc: 0
 - tail:
-_plan) ... ok
-test_ddl_covers_tables (test_service_modules.SchemaTests.test_ddl_covers_tables) ... ok
-test_backoff_grows_and_caps (test_service_modules.WebhookTests.test_backoff_grows_and_caps) ... ok
+rows_and_caps (test_service_modules.WebhookTests.test_backoff_grows_and_caps) ... ok
 test_payload_event_id_deterministic (test_service_modules.WebhookTests.test_payload_event_id_deterministic) ... ok
 test_sign_and_verify (test_service_modules.WebhookTests.test_sign_and_verify) ... ok
 
 ----------------------------------------------------------------------
-Ran 94 tests in 25.258s
+Ran 94 tests in 31.679s
 
 OK
+--- STDOUT ---
+tures/ /workspace/fixtures/
+#9 CACHED
+
+#10 [3/8] COPY requirements.lock /workspace/requirements.lock
+#10 CACHED
+
+#11 [4/8] RUN pip install --no-cache-dir -r requirements.lock
+#11 CACHED
+
+#12 [5/8] COPY workspace/ /workspace/
+#12 CACHED
+
+#13 [8/8] COPY instruction.md /workspace/instruction.md
+#13 CACHED
+
+#14 exporting to image
+#14 exporting layers done
+#14 exporting manifest sha256:cc6bfb352b973e9c9b6781fe0eaf731610480c30c8d6138c915da48ccec2810b 0.0s done
+#14 exporting config sha256:a84885e868a3f4d136384b24f71709af232537feefcc45289f23afe881be2f27 0.0s done
+#14 exporting attestation manifest sha256:bb614d0a3a5b8e6c620ceef1bde9909480ed0317f21645bfc90561b64e2ba770 0.0s done
+#14 exporting manifest list sha256:0336d6f58908d334e85a2dfcfd488dec3dcada13161fd0fcdba635dc421c38af 0.0s done
+#14 naming to docker.io/library/v3live17141alt-verify:latest done
+#14 unpacking to docker.io/library/v3live17141alt-verify:latest 0.0s done
+#14 DONE 0.1s
+
+#15 resolving provenance for metadata file
+#15 DONE 0.0s
