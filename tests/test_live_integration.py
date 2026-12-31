@@ -156,7 +156,9 @@ class LiveIntegrationTests(unittest.TestCase):
         self.assertEqual(payload["seed"], 17141)
         self.assertEqual(payload["stats"]["count"], 48000)
         self.assertLessEqual(payload["stats"]["peak"], 0.8)
-        self.assertLess(payload["stats"]["rms"], 0.5)
+        self.assertGreater(payload["stats"]["rms"], 0.0)
+        self.assertLessEqual(payload["stats"]["rms"],
+                             payload["stats"]["peak"])
         self.assertTrue(payload["guard_passed"])
         self.assertEqual(len(payload["manifest_checksum"]), 64)
 

@@ -92,7 +92,9 @@ normalize_segments(segments) takes dicts with id, start_ms, end_ms,
 kind (audio or video) and bitrate_kbps. It dedupes by id keeping the
 first occurrence, sorts by start_ms then kind then id, reports gaps
 per kind where a segment starts after the furthest end seen so far in
-that kind, and returns segments, gaps and total_duration_ms. Invalid
+that kind, and returns segments, gaps and total_duration_ms. Each
+gap dict carries kind, start_ms, end_ms and duration_ms (the gap
+length, end_ms minus start_ms). Invalid
 ranges, kinds or bitrates raise ValueError. Inputs are never mutated.
 
 synthetic_samples(seed, count, amplitude=0.8) returns an iterator of

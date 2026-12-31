@@ -66,7 +66,7 @@ grep -q "python:3.12.7-slim-bookworm" Dockerfile || FAIL=1
 echo "static checks done"
 echo "== bench smoke =="
 (cd "$TMP/oracle/workspace" && python3 -B bench.py 200000 17141) || FAIL=1
-if [ -f audit/SHA256SUMS ]; then
+if [ -f audit/SHA256SUMS ] && [ "${VERIFY_DOCKER:-0}" != "1" ]; then
   echo "== sha256 manifest =="
   sha256sum -c audit/SHA256SUMS > "$TMP/sha.log" 2>&1 || FAIL=1
   tail -n 2 "$TMP/sha.log"

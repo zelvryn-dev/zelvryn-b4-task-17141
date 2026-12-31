@@ -13,6 +13,7 @@ or leaves a transaction dangling.
 """
 import json
 import os
+import threading
 
 from .job_store import JobStore
 from .media_models import canonical_json
@@ -57,46 +58,51 @@ class PostgresJobStore:
     """
 
     def __init__(self, env=None, connection=None):
+        self._lock = threading.RLock()
         self._conn = connection if connection is not None else connect_postgres(env)
         self._ensure_schema()
 
     def _execute(self, sql, params=(), fetch=None):
-        cursor = self._conn.cursor()
-        try:
-            cursor.execute(sql, params)
-            if fetch == "one":
-                return cursor.fetchone()
-            if fetch == "all":
-                return cursor.fetchall()
-            return cursor.rowcount
-        finally:
-            cursor.close()
+        with self._lock:
+            cursor = self._conn.cursor()
+            try:
+                cursor.execute(sql, params)
+                if fetch == "one":
+                    return cursor.fetchone()
+                if fetch == "all":
+                    return cursor.fetchall()
+                return cursor.rowcount
+            finally:
+                cursor.close()
 
     def _write(self, sql, params=()):
-        try:
-            rowcount = self._execute(sql, params)
-            self._conn.commit()
-            return rowcount
-        except Exception:
-            self._conn.rollback()
-            raise
+        with self._lock:
+            try:
+                rowcount = self._execute(sql, params)
+                self._conn.commit()
+                return rowcount
+            except Exception:
+                self._conn.rollback()
+                raise
 
     def _ensure_schema(self):
-        for statement in POSTGRES_DDL.split(";"):
-            statement = statement.strip()
-            if statement:
-                self._execute(statement)
-        self._conn.commit()
+        with self._lock:
+            for statement in POSTGRES_DDL.split(";"):
+                statement = statement.strip()
+                if statement:
+                    self._execute(statement)
+            self._conn.commit()
 
     def health(self):
         row = self._execute("SELECT 1", fetch="one")
         return bool(row and int(row[0]) == 1)
 
     def close(self):
-        try:
-            self._conn.close()
-        finally:
-            self._conn = None
+        with self._lock:
+            try:
+                self._conn.close()
+            finally:
+                self._conn = None
 
     def create_job(self, job_id, tenant, title, manifest=None):
         self._write(
